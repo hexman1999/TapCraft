@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">TapCraft</string>
+    <string name="nav_read">Read</string>
+    <string name="nav_write">Write</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nfc_ready">NFC Ready</string>
+    <string name="nfc_disabled">NFC Disabled</string>
+    <string name="nfc_unavailable">No NFC Hardware</string>
+    <string name="action_scan">Tap to Scan</string>
+    <string name="action_stop_scan">Stop Scanning</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="action_add_record">Add Record</string>
+    <string name="action_add_task">Add Task</string>
+    <string name="action_write_tag">Write to Tag</string>
+    <string name="action_run_tasks">Run Now</string>
+    <string name="action_write_tasks">Write Tasks</string>
+    <string name="action_save_profile">Save Profile</string>
+    <string name="action_clear_all">Clear All</string>
+    <string name="action_copy_uid">Copy Serial Number</string>
+    <string name="action_clone_to_write">Edit in Write</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_confirm">Confirm</string>
+    <string name="dialog_delete">Delete</string>
+    <string name="dialog_save">Save</string>
+</resources>
