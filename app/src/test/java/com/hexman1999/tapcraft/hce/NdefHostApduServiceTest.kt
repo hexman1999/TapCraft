@@ -62,4 +62,20 @@ class NdefHostApduServiceTest {
         val response = service.processCommandApdu(byteArrayOf(0x00, 0xB0.toByte(), 0x00, 0x00, 0x20), null)
         assertArrayEquals(next, response.copyOfRange(2, 2 + next.size))
     }
+
+    @Test
+    fun `the file selected by one reader is not kept for the next`() {
+        EmulatedNdef.start(message)
+        val service = service()
+        service.processCommandApdu(selectAid, null)
+        val selectFile = byteArrayOf(0x00, 0xA4.toByte(), 0x00, 0x0C, 0x02) + NdefApduHandler.NDEF_FILE_ID
+        service.processCommandApdu(selectFile, null)
+        service.onDeactivated(0)
+
+        // A second reader reads straight away: it must get the capability container, not the NDEF file.
+        service.processCommandApdu(selectAid, null)
+        val response = service.processCommandApdu(byteArrayOf(0x00, 0xB0.toByte(), 0x00, 0x00, 0x0F), null)
+        assertEquals(0x00, response[0].toInt())
+        assertEquals(0x0F, response[1].toInt())
+    }
 }

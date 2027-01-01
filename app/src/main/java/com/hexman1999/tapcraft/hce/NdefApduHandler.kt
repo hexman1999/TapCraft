@@ -29,6 +29,15 @@ class NdefApduHandler(
      */
     fun beginSession(message: ByteArray) {
         ndefMessage = message.copyOf(message.size.coerceAtMost(maxNdefSize))
+        reset()
+    }
+
+    /**
+     * Forgets which file was selected. A reader session always starts at the default file: without
+     * this, a second reader that reads before selecting gets whatever the previous one left behind.
+     */
+    fun reset() {
+        selectedFile = CC_FILE_ID
     }
 
     fun replaceMessage(message: ByteArray) {

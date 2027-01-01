@@ -95,6 +95,8 @@ class NdefApduHandlerTest {
         val replacement = byteArrayOf(0xD1.toByte(), 0x01, 0x03, 0x55, 0x01, 0x41)
         h.beginSession(replacement)
         assertArrayEquals(replacement, h.currentMessage())
+        // A session starts at the default file, so the NDEF file is selected again first.
+        h.handle(selectFile(NdefApduHandler.NDEF_FILE_ID))
         val response = h.handle(readBinary(0, 0x20))
         // Two-byte length prefix, then the new message.
         assertEquals(0x00, response[0].toInt())

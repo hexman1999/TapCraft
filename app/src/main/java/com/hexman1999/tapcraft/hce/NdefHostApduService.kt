@@ -32,5 +32,6 @@ class NdefHostApduService : HostApduService() {
 
     override fun onDeactivated(reason: Int) {
         inSession = false
+        handler.reset()
     }
 }
