@@ -48,7 +48,8 @@ import kotlinx.coroutines.launch
 /** A validated task stack from outside the app, waiting for the user to approve it. */
 data class PendingTaskStack(
     val tasks: List<AutomationTask>,
-    val rejected: List<String> = emptyList()
+    val rejected: List<String> = emptyList(),
+    val sourceName: String? = null
 )
 
 data class NfcOverlayState(
@@ -485,6 +486,36 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissPendingTaskStack() {
         _pendingTaskStack.value = null
+    }
+
+    /** Runs a saved TASK profile without a tag, after the user confirms it. */
+    fun runProfileTasks(profile: SavedProfileEntity) {
+        val tasks = NdefCodec.parseTasksFromJson(profile.payloadJson)
+        if (tasks.isEmpty()) {
+            viewModelScope.launch { _snackbarEvents.emit("\"${profile.name}\" has no tasks in it.") }
+            return
+        }
+        val validation = TaskPayloadValidator.validate(profile.payloadJson, tasks)
+        val rejected = validation.rejected.map { "Task ${it.index + 1}: ${it.reason}" }
+        if (validation.isEmpty) {
+            viewModelScope.launch { _snackbarEvents.emit("\"${profile.name}\" has no runnable tasks.") }
+            return
+        }
+        _pendingTaskStack.value = PendingTaskStack(
+            tasks = validation.accepted,
+            rejected = rejected,
+            sourceName = profile.name
+        )
+    }
+
+    /** Keeps a stack from a tag or a profile as the current task stack, without running it. */
+    fun importPendingTaskStack() {
+        val pending = _pendingTaskStack.value ?: return
+        _pendingTaskStack.value = null
+        _automationTasks.value = pending.tasks
+        viewModelScope.launch {
+            _snackbarEvents.emit("Saved ${pending.tasks.size} task(s) to the stack")
+        }
     }
 
     /** Runs a stack the user confirmed, optionally keeping it as the current stack. */

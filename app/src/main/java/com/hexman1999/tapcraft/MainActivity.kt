@@ -498,6 +498,7 @@ private fun TapCraftAppRoot(
                                     navigateTo(if (profile.kind == "WRITE") TapCraftTab.WRITE else TapCraftTab.TASKS)
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
+                                onRunProfile = { viewModel.runProfileTasks(it) },
                                 onClearRawLogs = { viewModel.clearRawLogs() },
                                 onSetThemeMode = { viewModel.setThemeMode(it) },
                                 onSetDynamicColor = { viewModel.setDynamicColor(it) },
@@ -525,7 +526,12 @@ private fun TapCraftAppRoot(
     pendingTasks?.let { pending ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissPendingTaskStack() },
-            title = { Text(stringResource(R.string.run_the_tasks_from_this_tag)) },
+            title = {
+                Text(
+                    pending.sourceName?.let { stringResource(R.string.run_tasks_from_profile, it) }
+                        ?: stringResource(R.string.run_the_tasks_from_this_tag)
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier
@@ -533,7 +539,7 @@ private fun TapCraftAppRoot(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        stringResource(R.string.this_tag_carries_an_automation_stack_nothing_has),
+                        stringResource(R.string.nothing_has_run_yet),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(10.dp))
@@ -542,6 +548,13 @@ private fun TapCraftAppRoot(
                             "${index + 1}. ${task.type.title} · ${task.summary()}",
                             style = MaterialTheme.typography.bodySmall
                         )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { viewModel.importPendingTaskStack() },
+                        modifier = Modifier.testTag("save_tag_tasks_button")
+                    ) {
+                        Text(stringResource(R.string.save_as_stack))
                     }
                     if (pending.rejected.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))

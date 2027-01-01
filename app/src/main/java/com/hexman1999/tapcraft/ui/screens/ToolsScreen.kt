@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Terminal
@@ -98,6 +99,7 @@ fun ToolsScreen(
     onClearMifareCard: () -> Unit,
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
+    onRunProfile: (SavedProfileEntity) -> Unit,
     onClearRawLogs: () -> Unit,
     onSetThemeMode: (String) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
@@ -448,6 +450,15 @@ fun ToolsScreen(
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (profile.kind == "TASK") {
+                            IconButton(onClick = { onRunProfile(profile) }) {
+                                Icon(
+                                    Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(R.string.run_profile),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         IconButton(onClick = { pendingProfileDelete = profile }) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_profile), modifier = Modifier.size(20.dp))
