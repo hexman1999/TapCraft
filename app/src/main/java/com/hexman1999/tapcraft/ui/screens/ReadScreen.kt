@@ -98,6 +98,8 @@ fun ReadScreen(
     onShareText: (String) -> Unit,
     onCloneToWrite: (ScannedTagInfo) -> Unit,
     onRunTaskJson: (String) -> Unit,
+    onOpenTagDetails: () -> Unit,
+    onViewAllHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -126,6 +128,7 @@ fun ReadScreen(
                 AnimatedVisibility(visible = true) {
                     ActiveTagInspectorCard(
                         tag = activeTag,
+                        onOpenDetails = onOpenTagDetails,
                         onCopyText = onCopyText,
                         onOpenUri = onOpenUri,
                         onShareText = onShareText,
@@ -148,16 +151,16 @@ fun ReadScreen(
         if (history.isNotEmpty()) {
             item {
                 SectionHeader(
-                    title = "Scan History",
+                    title = stringResource(R.string.recent_tags),
                     subtitle = "${history.size} saved tag(s) on device",
                     trailing = {
-                        TextButton(onClick = { confirmClearHistory = true }) {
-                            Text(stringResource(R.string.clear))
+                        TextButton(onClick = onViewAllHistory) {
+                            Text(stringResource(R.string.view_all))
                         }
                     }
                 )
             }
-            items(history, key = { it.id }) { item ->
+            items(history.take(3), key = { it.id }) { item ->
                 HistoryTagCard(
                     tag = item,
                     selected = activeTag?.id == item.id,
@@ -298,6 +301,7 @@ private fun NfcStatusStrip(
 @Composable
 private fun ActiveTagInspectorCard(
     tag: ScannedTagInfo,
+    onOpenDetails: () -> Unit,
     onCopyText: (String, String) -> Unit,
     onOpenUri: (String) -> Unit,
     onShareText: (String) -> Unit,
@@ -451,6 +455,11 @@ private fun ActiveTagInspectorCard(
             }
 
             TagMemoryProgressBar(usedBytes = tag.memoryUsedBytes, maxBytes = tag.memoryMaxBytes)
+
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onOpenDetails, modifier = Modifier.testTag("open_tag_details")) {
+                Text(stringResource(R.string.tag_details))
+            }
 
             Spacer(Modifier.height(16.dp))
 

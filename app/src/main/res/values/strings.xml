@@ -143,4 +143,24 @@
     <string name="confirm_delete_task_title">Remove this task?</string>
     <string name="confirm_delete_task_message">%1$s is removed from the stack.</string>
     <string name="delete">Delete</string>
+    <string name="no_tag_selected">No tag selected.</string>
+    <string name="technologies">Technologies</string>
+    <string name="max_transceive">Max Tx</string>
+    <string name="memory">Memory</string>
+    <string name="memory_map">Memory Map</string>
+    <string name="record_payload_bytes">Record payload bytes</string>
+    <string name="mifare_sectors">MIFARE Sectors</string>
+    <string name="mifare_sectors_subtitle">Sector and block view</string>
+    <string name="mifare_not_read_yet">Sectors are read on demand, because it takes a few seconds on a real card.</string>
+    <string name="read_mifare_sectors">Read sectors</string>
+    <string name="scan_history">Scan History</string>
+    <string name="saved_tags_on_device">%1$d saved tag(s) on device</string>
+    <string name="search_history">Search by UID, chip or technology</string>
+    <string name="no_scans_yet">No tags saved yet.</string>
+    <string name="no_matches">Nothing matches that search.</string>
+    <string name="delete_tag">Delete tag</string>
+    <string name="view_all">View all</string>
+    <string name="tag_details">Tag Details</string>
+    <string name="recent_tags">Recent Tags</string>
+    <string name="back">Back</string>
 </resources>

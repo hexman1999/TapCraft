@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Edit
@@ -78,7 +79,9 @@ import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.codec.NdefCodec
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.ui.components.NfcScanModalSheet
+import com.hexman1999.tapcraft.ui.screens.HistoryScreen
 import com.hexman1999.tapcraft.ui.screens.ReadScreen
+import com.hexman1999.tapcraft.ui.screens.TagDetailsScreen
 import com.hexman1999.tapcraft.ui.screens.TasksScreen
 import com.hexman1999.tapcraft.ui.screens.ToolsScreen
 import com.hexman1999.tapcraft.ui.screens.WriteScreen
@@ -86,6 +89,9 @@ import com.hexman1999.tapcraft.ui.theme.TapCraftTheme
 import com.hexman1999.tapcraft.ui.theme.ThemeMode
 import com.hexman1999.tapcraft.viewmodel.TapCraftViewModel
 import java.nio.charset.StandardCharsets
+
+private const val ROUTE_TAG_DETAILS = "tag_details"
+private const val ROUTE_HISTORY = "history"
 
 private enum class TapCraftTab(
     val route: String,
@@ -278,13 +284,25 @@ private fun TapCraftAppRoot(
                     title = {
                         Text(
                             text = when (currentRoute) {
-                                TapCraftTab.WRITE.route -> "Write Tag"
-                                TapCraftTab.TASKS.route -> "Automation"
-                                TapCraftTab.TOOLS.route -> "Tools & Config"
-                                else -> "TapCraft"
+                                TapCraftTab.WRITE.route -> stringResource(R.string.nav_write)
+                                TapCraftTab.TASKS.route -> stringResource(R.string.nav_tasks)
+                                TapCraftTab.TOOLS.route -> stringResource(R.string.nav_tools)
+                                ROUTE_TAG_DETAILS -> stringResource(R.string.tag_details)
+                                ROUTE_HISTORY -> stringResource(R.string.scan_history)
+                                else -> stringResource(R.string.app_name)
                             },
                             style = MaterialTheme.typography.headlineMedium
                         )
+                    },
+                    navigationIcon = {
+                        if (currentRoute == ROUTE_TAG_DETAILS || currentRoute == ROUTE_HISTORY) {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.back)
+                                )
+                            }
+                        }
                     },
                     actions = {
                         IconButton(
@@ -386,7 +404,30 @@ private fun TapCraftAppRoot(
                                 onRunTaskJson = { json ->
                                     viewModel.handleIncomingTaskJson(json)
                                     navigateTo(TapCraftTab.TASKS)
+                                },
+                                onOpenTagDetails = { navController.navigate(ROUTE_TAG_DETAILS) },
+                                onViewAllHistory = { navController.navigate(ROUTE_HISTORY) }
+                            )
+                        }
+                        composable(ROUTE_TAG_DETAILS) {
+                            TagDetailsScreen(
+                                tag = activeTag,
+                                mifareCard = mifareCard,
+                                onReadMifareSectors = {
+                                    viewModel.startSession(NfcSessionMode.MIFARE_READ)
+                                    navController.popBackStack()
                                 }
+                            )
+                        }
+                        composable(ROUTE_HISTORY) {
+                            HistoryScreen(
+                                history = history,
+                                onSelect = { tag ->
+                                    viewModel.selectHistoryTag(tag)
+                                    navController.popBackStack()
+                                },
+                                onDelete = { viewModel.deleteHistoryTag(it.id) },
+                                onClearAll = { viewModel.clearHistory() }
                             )
                         }
                         composable(TapCraftTab.WRITE.route) {
