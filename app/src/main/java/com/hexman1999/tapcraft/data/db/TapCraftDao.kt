@@ -36,6 +36,9 @@ interface TapCraftDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfile(profile: SavedProfileEntity): Long
 
+    @Query("UPDATE saved_profiles SET name = :name, updatedAtMs = :nowMs WHERE id = :id")
+    suspend fun renameProfile(id: Long, name: String, nowMs: Long)
+
     @Query("DELETE FROM saved_profiles WHERE id = :id")
     suspend fun deleteProfileById(id: Long)
 

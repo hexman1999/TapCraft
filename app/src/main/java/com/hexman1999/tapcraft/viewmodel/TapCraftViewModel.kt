@@ -790,6 +790,33 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Renames a saved profile. The name is what the tag and task dialogs show, so it must be usable. */
+    fun renameProfile(id: Long, rawName: String) {
+        val name = rawName.trim()
+        if (name.isEmpty()) {
+            viewModelScope.launch { _snackbarEvents.emit("A profile needs a name") }
+            return
+        }
+        if (name.length > 60) {
+            viewModelScope.launch { _snackbarEvents.emit("That name is too long (60 characters at most)") }
+            return
+        }
+        val current = allProfiles.value.firstOrNull { it.id == id }
+        if (current == null) {
+            viewModelScope.launch { _snackbarEvents.emit("That profile no longer exists") }
+            return
+        }
+        val clash = allProfiles.value.any { it.id != id && it.name.equals(name, ignoreCase = true) && it.kind == current.kind }
+        if (clash) {
+            viewModelScope.launch { _snackbarEvents.emit("Another profile already uses \"$name\"") }
+            return
+        }
+        viewModelScope.launch {
+            repository.renameProfile(id, name)
+            _snackbarEvents.emit("Renamed to \"$name\"")
+        }
+    }
+
     fun deleteProfile(id: Long) {
         viewModelScope.launch { repository.deleteProfile(id) }
     }

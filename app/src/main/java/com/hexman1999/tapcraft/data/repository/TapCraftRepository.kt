@@ -56,6 +56,9 @@ class TapCraftRepository(private val dao: TapCraftDao) {
 
     suspend fun deleteProfile(id: Long) = dao.deleteProfileById(id)
 
+    suspend fun renameProfile(id: Long, name: String) =
+        dao.renameProfile(id, name, System.currentTimeMillis())
+
     suspend fun allProfilesOnce(): List<SavedProfileEntity> = dao.allProfilesOnce()
 
     /**

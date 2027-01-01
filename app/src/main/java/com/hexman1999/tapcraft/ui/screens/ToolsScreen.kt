@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatClear
 import androidx.compose.material.icons.rounded.GridOn
@@ -101,6 +102,7 @@ fun ToolsScreen(
     onClearMifareCard: () -> Unit,
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
+    onRenameProfile: (Long, String) -> Unit,
     onRunProfile: (SavedProfileEntity) -> Unit,
     onExportProfiles: () -> Unit,
     mifareRepair: MifareRepair.Report?,
@@ -127,6 +129,7 @@ fun ToolsScreen(
     var keepGoing by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var pendingProfileDelete by remember { mutableStateOf<SavedProfileEntity?>(null) }
+    var pendingProfileRename by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var showPasswordDialog by remember { mutableStateOf<Boolean?>(null) } // true=set, false=remove
     var showRawConsole by remember { mutableStateOf(false) }
 
@@ -602,6 +605,13 @@ fun ToolsScreen(
                                 )
                             }
                         }
+                        IconButton(onClick = { pendingProfileRename = profile }) {
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.rename_profile),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         IconButton(onClick = { pendingProfileDelete = profile }) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_profile), modifier = Modifier.size(20.dp))
                         }
@@ -718,6 +728,34 @@ fun ToolsScreen(
                 onClearHistory()
             },
             onDismiss = { confirmClearHistory = false }
+        )
+    }
+
+    pendingProfileRename?.let { profile ->
+        var name by remember(profile.id) { mutableStateOf(profile.name) }
+        AlertDialog(
+            onDismissRequest = { pendingProfileRename = null },
+            title = { Text(stringResource(R.string.rename_profile)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.profile_name)) },
+                    modifier = Modifier.testTag("rename_profile_field")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newName = name
+                        pendingProfileRename = null
+                        onRenameProfile(profile.id, newName)
+                    },
+                    modifier = Modifier.testTag("rename_profile_confirm")
+                ) { Text(stringResource(R.string.rename)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingProfileRename = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 

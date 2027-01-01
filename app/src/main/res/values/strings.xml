@@ -178,4 +178,6 @@
     <string name="repair_results">Repair results</string>
     <string name="read_tag_protection">Read tag protection</string>
     <string name="card_prepare_results">Card preparation</string>
+    <string name="rename_profile">Rename profile</string>
+    <string name="rename">Rename</string>
 </resources>

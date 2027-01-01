@@ -526,6 +526,7 @@ private fun TapCraftAppRoot(
                                     navigateTo(if (profile.kind == "WRITE") TapCraftTab.WRITE else TapCraftTab.TASKS)
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
+                                onRenameProfile = { id, name -> viewModel.renameProfile(id, name) },
                                 onRunProfile = { viewModel.runProfileTasks(it) },
                                 mifareRepair = mifareRepair,
                                 mifareRepairResults = mifareRepairResults,
