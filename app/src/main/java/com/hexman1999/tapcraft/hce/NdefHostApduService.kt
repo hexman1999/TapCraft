@@ -22,6 +22,10 @@ class NdefHostApduService : HostApduService() {
             handler.beginSession(EmulatedNdef.message ?: ByteArray(0))
             inSession = true
         }
+        // With emulation off the tag is not there at all. Answering with an empty NDEF file made a
+        // reader see a tag that exists and holds nothing, which reads as a broken tag rather than
+        // as no tag.
+        if (EmulatedNdef.message == null) return byteArrayOf(0x6A, 0x82.toByte())
         if (commandApdu == null) return byteArrayOf(0x67, 0x00)
         return handler.handle(commandApdu)
     }
