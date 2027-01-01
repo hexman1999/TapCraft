@@ -1,10 +1,14 @@
 package com.hexman1999.tapcraft.nfc
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -15,10 +19,15 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.widget.Toast
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.model.AutomationTask
 import com.hexman1999.tapcraft.data.model.TaskType
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +89,11 @@ class TaskExecutor(private val context: Context) {
             }
             TaskType.OPEN_URL -> {
                 val url = if (p1.contains("://")) p1 else "https://$p1"
-                launchActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Opened $url")
+                if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+                    "✗ Only http and https links can be opened"
+                } else {
+                    launchActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Opened $url")
+                }
             }
             TaskType.OPEN_MAPS -> {
                 val uri = Uri.parse("geo:0,0?q=${Uri.encode(p1)}")
@@ -106,7 +119,7 @@ class TaskExecutor(private val context: Context) {
                 }
                 "✓ Copied \"${p1.take(40)}\" to clipboard"
             }
-            TaskType.SHOW_ALERT -> "✓ Alert: ${p1.ifBlank { "Task completed" }}"
+            TaskType.SHOW_ALERT -> showAlert(p1.ifBlank { "Task completed" })
             TaskType.SET_TIMER -> {
                 val secs = p1.toIntOrNull()?.coerceAtLeast(1) ?: 60
                 val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
@@ -134,6 +147,39 @@ class TaskExecutor(private val context: Context) {
             }
             TaskType.HTTP_WEBHOOK -> executeWebhook(p1, p2.ifBlank { "GET" })
         }
+    }
+
+    /**
+     * Shows the alert a task asked for. A notification is the durable form, but posting one
+     * needs the POST_NOTIFICATIONS grant on Android 13+, so an in-app toast is the fallback
+     * that always reaches the user.
+     */
+    private suspend fun showAlert(message: String): String {
+        val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED)
+        if (notificationsAllowed) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(
+                    NotificationChannel(ALERT_CHANNEL_ID, "Task alerts", NotificationManager.IMPORTANCE_DEFAULT)
+                )
+            }
+            val notification = NotificationCompat.Builder(context, ALERT_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(context).notify(ALERT_NOTIFICATION_ID, notification)
+            return "✓ Alert shown: $message"
+        }
+        withContext(Dispatchers.Main) {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+        return "✓ Alert shown as a toast (notifications are off for TapCraft): $message"
     }
 
     private fun setVolume(stream: Int, percentStr: String, label: String): String {
@@ -236,6 +282,11 @@ class TaskExecutor(private val context: Context) {
             .replace("%TIME%", timeStr)
             .replace("%BATTERY%", battery)
             .replace("%DEVICE%", Build.MODEL ?: "Android")
+    }
+
+    private companion object {
+        const val ALERT_CHANNEL_ID = "task_alerts"
+        const val ALERT_NOTIFICATION_ID = 1001
     }
 
     fun release() {
