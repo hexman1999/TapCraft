@@ -31,6 +31,115 @@ object NtagPassword {
     }
 
     /**
+     * The chip a Type 2 capability container describes.
+     *
+     * GET_VERSION is an NXP command and not every NTAG21x-compatible chip answers it, so the
+     * container in page 3 is the second way to know what a tag is: magic 0xE1, version 0x10, then
+     * the data area size in eighths of a byte. The page map follows the capacity that size implies.
+     */
+    fun chipFromCc(cc: ByteArray): Chip? {
+        if (cc.size < 4) return null
+        if ((cc[0].toInt() and 0xFF) != 0xE1) return null
+        if ((cc[1].toInt() and 0xFF) != 0x10) return null
+        val bytes = (cc[2].toInt() and 0xFF) * 8
+        return when {
+            bytes <= 0 -> null
+            bytes <= 0x90 -> Chip("NTAG213", configPage = 0x29, auth0Page = 0x29, pwdPage = 0x2B, packPage = 0x2C)
+            bytes <= 0x1F0 -> Chip("NTAG215", configPage = 0x83, auth0Page = 0x83, pwdPage = 0x85, packPage = 0x86)
+            bytes <= 0x368 -> Chip("NTAG216", configPage = 0xE3, auth0Page = 0xE3, pwdPage = 0xE5, packPage = 0xE6)
+            else -> null
+        }
+    }
+
+    enum class Method { GET_VERSION, CAPABILITY_CONTAINER, NONE }
+
+    data class Identified(
+        val chip: Chip?,
+        val method: Method,
+        val versionHex: String?,
+        val ccHex: String?,
+        val techs: List<String>,
+        val note: String
+    )
+
+    private fun hex(bytes: ByteArray): String = bytes.joinToString(" ") { "%02X".format(it) }
+
+    /**
+     * Works out what a tag is before any password page is touched.
+     *
+     * It refuses on what a tag is, not on what it fails to answer: a MIFARE Classic, an ISO-DEP or
+     * Type 4 card, a Type 5 card, or anything without NfcA has no NTAG21x password pages at all.
+     * A Type 2 tag is identified by GET_VERSION when it answers, and otherwise by its capability
+     * container, which every formatted Type 2 tag has.
+     */
+    fun identify(nfcA: NfcA, tag: Tag): Identified {
+        val techs = tag.techList.map { it.substringAfterLast('.') }
+        val notType2 = when {
+            techs.contains("MifareClassic") ->
+                "This is a MIFARE Classic, not an NTAG21x. Its protection is a sector key, not a PWD/PACK password, so no password page is touched."
+            techs.contains("IsoDep") ->
+                "This is an ISO-DEP (Type 4) tag, which has no NTAG21x password pages."
+            techs.contains("NfcV") ->
+                "This is an ISO 15693 (Type 5) tag, which has no NTAG21x password pages."
+            !techs.contains("NfcA") ->
+                "This tag does not answer over NfcA, so it has no NTAG21x password pages."
+            else -> null
+        }
+        if (notType2 != null) {
+            return Identified(null, Method.NONE, null, null, techs, "$notType2 Detected: ${techs.joinToString(", ")}.")
+        }
+
+        val version = runCatching { nfcA.transceive(byteArrayOf(0x60)) }.getOrNull()
+        val versionHex = version?.let { hex(it) }
+        version?.let { chipForVersion(it) }?.let { chip ->
+            return Identified(
+                chip,
+                Method.GET_VERSION,
+                versionHex,
+                null,
+                techs,
+                "${chip.name} confirmed by GET_VERSION ($versionHex)."
+            )
+        }
+
+        // No usable GET_VERSION answer: the capability container in page 3 says what the tag holds.
+        val first = runCatching { nfcA.transceive(byteArrayOf(0x30, 0x00)) }.getOrNull()
+        val cc = first?.takeIf { it.size >= 16 }?.copyOfRange(12, 16)
+        val ccHex = cc?.let { hex(it) }
+        val chip = cc?.let { chipFromCc(it) }
+        if (chip == null) {
+            val why = when {
+                first == null || first.size < 16 ->
+                    "the tag did not answer a memory read, so its capability container could not be read"
+                else ->
+                    "the capability container in page 3 ($ccHex) is not a valid NTAG21x container"
+            }
+            return Identified(
+                null,
+                Method.NONE,
+                versionHex,
+                ccHex,
+                techs,
+                "This tag could not be identified as an NTAG21x: $why. " +
+                    "Detected: ${techs.joinToString(", ")}" +
+                    (versionHex?.let { ", GET_VERSION: $it" } ?: ", GET_VERSION: no answer") + "."
+            )
+        }
+        return Identified(
+            chip,
+            Method.CAPABILITY_CONTAINER,
+            versionHex,
+            ccHex,
+            techs,
+            "GET_VERSION did not answer, so the chip is read from its capability container ($ccHex): " +
+                "${chip.name} by capacity. The exact revision is unknown, and the password pages " +
+                "(0x${chip.auth0Page.toString(16).uppercase()}, 0x${chip.pwdPage.toString(16).uppercase()}, " +
+                "0x${chip.packPage.toString(16).uppercase()}) are derived from that capacity. " +
+                "Detected: ${techs.joinToString(", ")}."
+        )
+    }
+
+    /**
      * A password is four bytes. It is read as hex when the text is exactly 8 hex digits,
      * otherwise as up to four ASCII characters padded with '0'.
      */
@@ -55,13 +164,8 @@ object NtagPassword {
             ?: return Result(false, "The password must be 8 hex digits or up to 4 characters.")
         return try {
             nfcA.connect()
-            val version = runCatching { nfcA.transceive(byteArrayOf(0x60)) }.getOrNull()
-            val chip = version?.let { chipForVersion(it) }
-                ?: return Result(
-                    false,
-                    "This tag did not answer GET_VERSION as an NTAG21x, so its password pages are unknown. " +
-                        "TapCraft will not guess them: writing the wrong page can make the tag unusable."
-                )
+            val identified = identify(nfcA, tag)
+            val chip = identified.chip ?: return Result(false, identified.note)
             // PWD and PACK first, then AUTH0 = first protected page (4), so the tag never ends up
             // protected by a password that was not written.
             nfcA.transceive(
@@ -92,7 +196,7 @@ object NtagPassword {
             if (pack == null || pack.size < 2) {
                 Result(false, "The tag refused PWD_AUTH after the write. Check the tag state before using it.", chip)
             } else {
-                Result(true, "${chip.name} is now password protected. Pages from 4 up need PWD_AUTH.", chip)
+                Result(true, "${chip.name} is now password protected. Pages from 4 up need PWD_AUTH. ${identified.note}", chip)
             }
         } catch (e: Exception) {
             Result(
@@ -118,9 +222,8 @@ object NtagPassword {
         if (candidates.isEmpty()) return Result(false, "Type the password first.")
         return try {
             nfcA.connect()
-            val version = runCatching { nfcA.transceive(byteArrayOf(0x60)) }.getOrNull()
-            val chip = version?.let { chipForVersion(it) }
-                ?: return Result(false, "This tag did not answer GET_VERSION as an NTAG21x, so its password pages are unknown.")
+            val identified = identify(nfcA, tag)
+            val chip = identified.chip ?: return Result(false, identified.note)
             val cfgPage = chip.auth0Page
 
             // 1. Authenticate with the password the user typed, in both readings a tag can have.
@@ -190,7 +293,7 @@ object NtagPassword {
 
             Result(
                 packCleared,
-                "${chip.name} is no longer password protected. " + steps.joinToString(" "),
+                "${chip.name} is no longer password protected. " + steps.joinToString(" ") + " " + identified.note,
                 chip
             )
         } catch (e: Exception) {
@@ -229,20 +332,11 @@ object NtagPassword {
             ?: return Diagnosis(null, "", false, false, null, "This tag is not ISO 14443-A, so it has no NTAG21x password pages.")
         return try {
             nfcA.connect()
-            val version = runCatching { nfcA.transceive(byteArrayOf(0x60)) }.getOrNull()
-            val versionHex = version?.joinToString(" ") { "%02X".format(it) } ?: ""
-            val chip = version?.let { chipForVersion(it) }
+            val identified = identify(nfcA, tag)
+            val versionHex = identified.versionHex ?: ""
+            val chip = identified.chip
             if (chip == null) {
-                return Diagnosis(
-                    null,
-                    versionHex,
-                    false,
-                    false,
-                    null,
-                    if (version == null) "This tag does not answer GET_VERSION (0x60), so it is not an NTAG21x " +
-                        "and TapCraft cannot read its password pages. Protection cannot be removed here."
-                    else "GET_VERSION answered $versionHex, which is not an NTAG213, NTAG215 or NTAG216."
-                )
+                return Diagnosis(null, versionHex, false, false, null, identified.note)
             }
             val cfg = runCatching { nfcA.transceive(byteArrayOf(0x30, chip.auth0Page.toByte())) }.getOrNull()
             val configReadable = cfg != null && cfg.size >= 8
@@ -258,7 +352,8 @@ object NtagPassword {
                 if (state != null) {
                     append(if (dataReadable) "The data pages read without a password. " else "The data pages refuse to read without a password. ")
                 }
-                if (versionHex.isNotEmpty()) append("GET_VERSION: $versionHex.")
+                append(" ")
+                append(identified.note)
             }
             Diagnosis(chip, versionHex, configReadable, dataReadable, state, text)
         } catch (e: Exception) {
