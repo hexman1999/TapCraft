@@ -231,12 +231,36 @@ object NdefCodec {
         return buildString {
             appendLine("BEGIN:VCARD")
             appendLine("VERSION:3.0")
-            appendLine("FN:$name")
-            if (phone.isNotEmpty()) appendLine("TEL:$phone")
-            if (email.isNotEmpty()) appendLine("EMAIL:$email")
+            // vCard 3.0 requires both the structured name (N) and the formatted name (FN).
+            // Contacts apps fall back to the file name or drop the contact when N is missing.
+            appendLine("N:${structuredName(name)}")
+            appendLine("FN:${escapeVCard(name)}")
+            if (phone.isNotEmpty()) appendLine("TEL;TYPE=CELL:${escapeVCard(phone)}")
+            if (email.isNotEmpty()) appendLine("EMAIL;TYPE=INTERNET:${escapeVCard(email)}")
             append("END:VCARD")
         }
     }
+
+    /**
+     * Splits a display name into the vCard N components family;given;additional;prefix;suffix.
+     * The last word is treated as the family name, which is the common order for the names
+     * people put on a business card; everything before it becomes the given name.
+     */
+    private fun structuredName(name: String): String {
+        val parts = name.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return when {
+            parts.isEmpty() -> ";;;;"
+            parts.size == 1 -> ";${escapeVCard(parts[0])};;;"
+            else -> "${escapeVCard(parts.last())};${escapeVCard(parts.dropLast(1).joinToString(" "))};;;"
+        }
+    }
+
+    private fun escapeVCard(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r", "")
+        .replace("\n", "\\n")
 
     // Real NFC Forum WSC (Wi-Fi Simple Configuration) TLV binary payload
     private fun buildWifiWscPayload(record: WriteRecord): ByteArray {
