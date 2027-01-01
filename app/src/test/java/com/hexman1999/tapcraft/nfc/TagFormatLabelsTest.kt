@@ -1,6 +1,7 @@
 package com.hexman1999.tapcraft.nfc
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
@@ -42,5 +43,15 @@ class TagFormatLabelsTest {
     @Test
     fun `a tag with nothing recognisable says so`() {
         assertEquals("NDEF (unknown mapping)", label())
+    }
+
+    @Test
+    fun `an empty data area is the empty NDEF message TLV, the terminator and zeros`() {
+        val block = MifareClassicFormat.emptyNdefBlock()
+        assertEquals(16, block.size)
+        assertEquals(0x03, block[0].toInt())
+        assertEquals(0x00, block[1].toInt())
+        assertEquals(0xFE, block[2].toInt() and 0xFF)
+        assertTrue(block.copyOfRange(3, 16).all { it == 0.toByte() })
     }
 }
