@@ -112,7 +112,7 @@ object NdefCodec {
             }
             RecordType.APPLICATION -> record.primaryValue.toByteArray(StandardCharsets.UTF_8).size + 15
             RecordType.CONTACT -> buildVCard(record).toByteArray(StandardCharsets.UTF_8).size + 10
-            RecordType.WIFI -> buildWifiWscPayload(record).size + 23
+            RecordType.WIFI -> runCatching { buildWifiWscPayload(record) }.getOrElse { ByteArray(0) }.size + 23
             RecordType.BLUETOOTH -> {
                 val nameBytes = record.secondaryValue.trim().toByteArray(StandardCharsets.UTF_8)
                 val eir = if (nameBytes.isEmpty()) 0 else nameBytes.size.coerceAtMost(248) + 2
@@ -266,23 +266,50 @@ object NdefCodec {
         .replace("\r", "")
         .replace("\n", "\\n")
 
+    /**
+     * Wi-Fi Simple Configuration auth/encryption values (WSC 2.0, table 6 and 7).
+     *
+     * WSC has no value for WPA3 (SAE): a handover credential cannot express it, so writing one
+     * would produce a tag that silently asks the phone for WPA2. Such records are refused
+     * instead of being downgraded.
+     */
+    private data class WifiSecurity(val authType: Int, val encryptionType: Int)
+
+    private fun wifiSecurity(auth: String): WifiSecurity? = when (auth.trim().uppercase(Locale.US)) {
+        "OPEN" -> WifiSecurity(0x0001, 0x0001) // Open, no encryption
+        "WEP" -> WifiSecurity(0x0001, 0x0002) // WEP runs under the open auth type
+        "WPA" -> WifiSecurity(0x0002, 0x0008) // WPA-Personal, AES
+        "WPA2" -> WifiSecurity(0x0020, 0x0008) // WPA2-Personal, AES
+        "WPA/WPA2" -> WifiSecurity(0x0022, 0x0008) // mixed mode
+        else -> null
+    }
+
+    /** Returns a user-facing reason when the queued records cannot be written as they are. */
+    fun unsupportedWriteProblem(records: List<WriteRecord>): String? {
+        records.forEachIndexed { index, record ->
+            if (record.type == RecordType.WIFI) {
+                val label = record.primaryValue.ifBlank { "record ${index + 1}" }
+                if (record.primaryValue.isBlank()) return "Wi-Fi record: the network name (SSID) is empty."
+                if (wifiSecurity(record.wifiAuth) == null) {
+                    return "Wi-Fi \"$label\": ${record.wifiAuth} cannot be provisioned over NFC. " +
+                        "Wi-Fi Simple Configuration has no WPA3 value, so the tag would hand out a WPA2 credential. " +
+                        "Use WPA2, WPA/WPA2 or OPEN."
+                }
+            }
+        }
+        return null
+    }
+
     // Real NFC Forum WSC (Wi-Fi Simple Configuration) TLV binary payload
     private fun buildWifiWscPayload(record: WriteRecord): ByteArray {
         val ssidBytes = record.primaryValue.toByteArray(StandardCharsets.UTF_8)
         val keyBytes = record.secondaryValue.toByteArray(StandardCharsets.UTF_8)
-        val authCode: Short = when (record.wifiAuth.uppercase(Locale.US)) {
-            "OPEN" -> 0x0001
-            "WEP" -> 0x0002
-            "WPA" -> 0x0002
-            "WPA2" -> 0x0020
-            "WPA3" -> 0x0020
-            else -> 0x0020
-        }
-        val encCode: Short = when (record.wifiAuth.uppercase(Locale.US)) {
-            "OPEN" -> 0x0001
-            "WEP" -> 0x0002
-            else -> 0x0008 // AES
-        }
+        val security = wifiSecurity(record.wifiAuth)
+            ?: throw IllegalArgumentException(
+                "Wi-Fi auth type '${record.wifiAuth}' has no Wi-Fi Simple Configuration value"
+            )
+        val authCode: Short = security.authType.toShort()
+        val encCode: Short = security.encryptionType.toShort()
 
         val cred = ByteArrayOutputStream()
         writeTlv(cred, 0x1026, byteArrayOf(0x01)) // Network Index
@@ -472,8 +499,9 @@ object NdefCodec {
                         val code = ((buf[valStart].toInt() and 0xFF) shl 8) or (buf[valStart + 1].toInt() and 0xFF)
                         auth = when (code) {
                             0x0001 -> "Open"
-                            0x0002 -> "WPA/WEP"
-                            0x0020 -> "WPA2/WPA3"
+                            0x0002 -> "WPA-Personal"
+                            0x0020 -> "WPA2-Personal"
+                            0x0022 -> "WPA/WPA2 mixed"
                             else -> "0x%04X".format(code)
                         }
                     }

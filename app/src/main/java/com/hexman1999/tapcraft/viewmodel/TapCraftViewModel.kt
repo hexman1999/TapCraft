@@ -127,6 +127,13 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
         if (rawHex != null) pendingRawCommandHex = rawHex
         if (rawTech != null) pendingRawTech = rawTech
 
+        if (mode == NfcSessionMode.WRITE_RECORDS) {
+            NdefCodec.unsupportedWriteProblem(_writeRecords.value)?.let { problem ->
+                viewModelScope.launch { _snackbarEvents.emit(problem) }
+                return
+            }
+        }
+
         val (title, subtitle) = when (mode) {
             NfcSessionMode.READ -> "Ready to Read" to "Hold your device near an NFC tag"
             NfcSessionMode.WRITE_RECORDS -> "Ready to Write" to "${NdefCodec.estimateMessageByteSize(_writeRecords.value)} bytes queued · Tap a writable tag"
