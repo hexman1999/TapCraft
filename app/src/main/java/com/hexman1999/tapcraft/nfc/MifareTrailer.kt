@@ -15,8 +15,11 @@ object MifareTrailer {
     data class BlockPermission(val block: Int, val c1: Int, val c2: Int, val c3: Int, val read: String, val write: String)
 
     data class Decoded(
+        /** Always six zero bytes: the card blanks Key A when the trailer is read. Never the key. */
         val keyAHex: String,
+        /** Key B when the card returns it, otherwise zeros because this configuration hides it. */
         val keyBHex: String,
+        val keyBReadable: Boolean,
         val gpb: Int,
         val dataBlocks: List<BlockPermission>,
         val trailer: BlockPermission,
@@ -67,8 +70,16 @@ object MifareTrailer {
         val (trailerRead, trailerWrite) = trailerPermission(trailerBits)
         val trailer = BlockPermission(3, (c1 shr 3) and 1, (c2 shr 3) and 1, (c3 shr 3) and 1, trailerRead, trailerWrite)
 
+        val keyB = block.copyOfRange(10, 16)
+        val keyBReadable = keyB.any { it != 0.toByte() }
+
         val text = buildString {
-            append("Key A ${hex(block.copyOfRange(0, 6))} · GPB %02X · Key B ${hex(block.copyOfRange(10, 16))}. ".format(block[9]))
+            append("Key A is write-only and reads back as zeros, so it is never shown as a value. ")
+            append("GPB %02X. ".format(block[9]))
+            append(
+                if (keyBReadable) "Key B ${hex(keyB)}. "
+                else "Key B is hidden by this access configuration, so it reads as zeros. "
+            )
             if (!consistent) {
                 append("The access bits contradict their own complements, so the card treats this trailer as invalid. ")
             }
@@ -79,7 +90,8 @@ object MifareTrailer {
         }
         return Decoded(
             keyAHex = hex(block.copyOfRange(0, 6)),
-            keyBHex = hex(block.copyOfRange(10, 16)),
+            keyBHex = hex(keyB),
+            keyBReadable = keyBReadable,
             gpb = block[9].toInt() and 0xFF,
             dataBlocks = blocks,
             trailer = trailer,
@@ -88,10 +100,41 @@ object MifareTrailer {
         )
     }
 
-    /** A compact one-line form for a list row. */
-    fun summary(decoded: Decoded): String =
-        "A ${decoded.keyAHex} · B ${decoded.keyBHex} · GPB %02X · trailer %s".format(
-            decoded.gpb,
-            if (decoded.consistent) decoded.trailer.write else "invalid"
-        )
+    /**
+     * Whether a sector already sits at the factory trailer.
+     *
+     * Only the bytes a card actually returns can decide this: Key A is blanked on every read, so
+     * comparing it would make every sector look like it needs restoring, forever.
+     */
+    fun isFactoryTrailer(block: ByteArray): Boolean {
+        if (block.size < 16) return false
+        val access = block.copyOfRange(6, 10)
+        val factoryAccess = byteArrayOf(0xFF.toByte(), 0x07, 0x80.toByte(), 0x69)
+        if (!access.contentEquals(factoryAccess)) return false
+        val keyB = block.copyOfRange(10, 16)
+        // A hidden Key B reads as zeros: the trailer is then factory-shaped on everything visible.
+        return keyB.all { it == 0xFF.toByte() } || keyB.all { it == 0.toByte() }
+    }
+
+    /**
+     * What a readable Key B means for authentication, or null when Key B is hidden.
+     *
+     * The data sheet is explicit: a Key B that may be read from the sector trailer cannot be used to
+     * authenticate. Reporting that is the difference between "wrong password" and "this card cannot
+     * check that password at all".
+     */
+    fun keyBAuthenticationNote(block: ByteArray?): String? {
+        if (block == null || block.size < 16) return null
+        val keyB = block.copyOfRange(10, 16)
+        if (keyB.all { it == 0.toByte() }) return null
+        return "Key B reads back as ${hex(keyB)} in this configuration, and a readable Key B cannot " +
+            "be used to authenticate, so only Key A could have answered."
+    }
+
+    /** The 16 bytes in labelled groups, so a wrapped line cannot be misread as more bytes. */
+    fun labelled(block: ByteArray): String {
+        if (block.size < 16) return ""
+        return "Key A (blanked) ${hex(block.copyOfRange(0, 6))} | access ${hex(block.copyOfRange(6, 9))} | " +
+            "GPB %02X | Key B ${hex(block.copyOfRange(10, 16))}".format(block[9])
+    }
 }

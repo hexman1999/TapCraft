@@ -310,8 +310,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                             val probe = MifareKeyProbe.probe(classic, sector, password)
                             _mifareRepairResults.value = _mifareRepairResults.value +
                                 MifareRepair.SectorResult(sector, probe.opened != null, probe.message)
+                            val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
                             probe.opened?.let { opened ->
-                                viewModelScope.launch { prefsRepo.setMifareKeyEncoding(opened.label) }
+                                viewModelScope.launch { prefsRepo.rememberMifareKeyEncoding(uid, opened.label) }
                             }
                             _mifareRepair.value = MifareRepair.diagnose(classic)
                             playFeedback(success = probe.opened != null)

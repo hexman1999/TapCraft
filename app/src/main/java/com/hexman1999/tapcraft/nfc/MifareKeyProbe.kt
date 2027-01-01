@@ -86,12 +86,18 @@ object MifareKeyProbe {
                 attempts++
                 val ok = runCatching { auth(candidate.key) }.getOrDefault(false)
                 if (ok) {
+                    val note = if (type == "Key A") {
+                        MifareTrailer.keyBAuthenticationNote(
+                            runCatching { card.readBlock(sector * MifareClassicReader.blocksInSector(sector, card.size == 4096) + 3) }.getOrNull()
+                        )
+                    } else null
                     return Result(
                         sector,
                         Attempt(type, candidate.label),
                         attempts,
                         "Sector $sector opened with $type when the password was read as ${candidate.label}. " +
-                            "That is how this app will treat this password from now on."
+                            "That is how this app will treat this password on this card from now on." +
+                            (note?.let { " $it" } ?: "")
                     )
                 }
             }
@@ -100,8 +106,9 @@ object MifareKeyProbe {
             sector,
             null,
             attempts,
-            "Sector $sector: none of the $attempts readings opened it. The password on this card is not this " +
-                "text in any of the shapes this app tries, so nothing was changed."
+            "Sector $sector: none of the $attempts readings opened it with Key A or Key B. Either the " +
+                "password on this card is not this text in any of the shapes this app tries, or the key is " +
+                "Key B and this configuration hides it from being used. Nothing was changed."
         )
     }
 }

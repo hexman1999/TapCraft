@@ -11,6 +11,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.nfc.TaskStackOptions
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "tapcraft_prefs")
@@ -26,6 +28,7 @@ class PreferencesRepository(private val context: Context) {
         val TASK_DELAY_MS = intPreferencesKey("task_delay_ms")
         val TASK_STOP_ON_ERROR = booleanPreferencesKey("task_stop_on_error")
         val MIFARE_KEY_ENCODING = stringPreferencesKey("mifare_key_encoding")
+        val MIFARE_KEY_ENCODINGS_BY_CARD = stringPreferencesKey("mifare_key_encodings_by_card")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -68,6 +71,26 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setMifareKeyEncoding(label: String) {
         context.dataStore.edit { it[Keys.MIFARE_KEY_ENCODING] = label }
     }
+
+    /**
+     * The shape that worked, kept per card UID: two cards can come from different apps, and the
+     * answer belongs to the card rather than to the app.
+     */
+    suspend fun rememberMifareKeyEncoding(uid: String, label: String) {
+        context.dataStore.edit { prefs ->
+            val current = runCatching {
+                JSONObject(prefs[Keys.MIFARE_KEY_ENCODINGS_BY_CARD] ?: "{}")
+            }.getOrDefault(JSONObject())
+            current.put(uid, label)
+            prefs[Keys.MIFARE_KEY_ENCODINGS_BY_CARD] = current.toString()
+            prefs[Keys.MIFARE_KEY_ENCODING] = label
+        }
+    }
+
+    suspend fun mifareKeyEncodingFor(uid: String): String? = runCatching {
+        JSONObject(context.dataStore.data.first()[Keys.MIFARE_KEY_ENCODINGS_BY_CARD] ?: "{}")
+            .optString(uid).takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     suspend fun setTaskStopOnError(enabled: Boolean) {
         context.dataStore.edit { it[Keys.TASK_STOP_ON_ERROR] = enabled }

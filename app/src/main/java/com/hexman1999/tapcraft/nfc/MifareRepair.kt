@@ -75,7 +75,7 @@ object MifareRepair {
         val verdict = when {
             opened == null -> "Unrecoverable: no default key opens this sector."
             trailer == null -> "Opens with $opened but the trailer could not be read."
-            trailer.replace(" ", "").equals(FACTORY_TRAILER_HEX, ignoreCase = true) -> "Already factory default."
+            trailerBytes?.let { MifareTrailer.isFactoryTrailer(it) } == true -> "Already factory default."
             else -> "Opens with $opened; the trailer can be put back to factory defaults."
         }
         return SectorState(

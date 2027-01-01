@@ -76,6 +76,7 @@ import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
 import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareRepair
+import com.hexman1999.tapcraft.nfc.MifareTrailer
 import com.hexman1999.tapcraft.nfc.TaskStackOptions
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
@@ -496,14 +497,21 @@ fun ToolsScreen(
                             }
                             sector.decoded?.let { decoded ->
                                 Text(
-                                    stringResource(
-                                        R.string.trailer_keys,
-                                        decoded.keyAHex,
-                                        decoded.keyBHex,
-                                        decoded.gpb
+                                    text = MifareTrailer.labelled(
+                                        (sector.trailer ?: "").split(" ").filter { it.isNotBlank() }
+                                            .map { it.toInt(16).toByte() }.toByteArray()
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                )
+                                Text(
+                                    if (decoded.keyBReadable) {
+                                        stringResource(R.string.key_b_readable, decoded.keyBHex)
+                                    } else {
+                                        stringResource(R.string.key_b_hidden)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 decoded.dataBlocks.forEach { b ->
                                     Text(

@@ -1,5 +1,6 @@
 package com.hexman1999.tapcraft.nfc
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,5 +65,63 @@ class MifareTrailerTest {
     @Test
     fun `a short block is not a trailer`() {
         assertNull(MifareTrailer.decode(ByteArray(10)))
+    }
+
+    @Test
+    fun `a factory trailer is recognised even though key A is blanked on read`() {
+        // What a card actually returns for a factory sector: Key A blanked to zeros.
+        val readBack = bytes("000000000000FF078069FFFFFFFFFFFF")
+        assertTrue(MifareTrailer.isFactoryTrailer(readBack))
+        val d = MifareTrailer.decode(readBack)!!
+        assertEquals("000000000000", d.keyAHex)
+        assertEquals("FFFFFFFFFFFF", d.keyBHex)
+        assertTrue(d.keyBReadable)
+    }
+
+    @Test
+    fun `an NDEF trailer with the MAD access bits is not factory`() {
+        assertFalse(MifareTrailer.isFactoryTrailer(bytes("00000000000078778840000000000000")))
+        assertFalse(MifareTrailer.isFactoryTrailer(bytes("0000000000007F078840000000000000")))
+    }
+
+    @Test
+    fun `a hidden key B reads as zeros and is reported as hidden`() {
+        val d = MifareTrailer.decode(bytes("00000000000078778840000000000000"))!!
+        assertFalse(d.keyBReadable)
+        assertTrue(d.text.contains("hidden"))
+    }
+
+    @Test
+    fun `the decoded access bytes are the bytes the card returned`() {
+        val block = bytes("00000000000078778840000000000000")
+        val d = MifareTrailer.decode(block)!!
+        assertArrayEquals(block.copyOfRange(6, 9), MifareWriteProtect.accessBytes(
+            c1 = 0x7, c2 = 0x8, c3 = 0x8
+        ))
+        // Block 0 comes out as C1=1 C2=0 C3=0, which is what 78 77 88 means.
+        assertEquals(1, d.dataBlocks[0].c1)
+        assertEquals(0, d.dataBlocks[0].c2)
+        assertEquals(0, d.dataBlocks[0].c3)
+        assertEquals("write B", d.dataBlocks[0].write)
+    }
+
+    @Test
+    fun `the labelled form names each field and shows sixteen bytes once`() {
+        val text = MifareTrailer.labelled(bytes("000000000000FF078069FFFFFFFFFFFF"))
+        assertTrue(text.contains("Key A (blanked) 000000000000"))
+        assertTrue(text.contains("access FF0780"))
+        assertTrue(text.contains("GPB 69"))
+        assertTrue(text.contains("Key B FFFFFFFFFFFF"))
+    }
+
+    @Test
+    fun `a readable key B is explained as unable to authenticate`() {
+        val readable = MifareTrailer.keyBAuthenticationNote(bytes("000000000000FF078069FFFFFFFFFFFF"))
+        assertTrue(readable!!.contains("cannot"))
+        assertTrue(readable.contains("FFFFFFFFFFFF"))
+
+        // A hidden Key B reads as zeros, so there is nothing to explain.
+        assertEquals(null, MifareTrailer.keyBAuthenticationNote(bytes("00000000000078778840000000000000")))
+        assertEquals(null, MifareTrailer.keyBAuthenticationNote(null))
     }
 }
