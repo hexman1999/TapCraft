@@ -1,6 +1,7 @@
 package com.hexman1999.tapcraft.viewmodel
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.nfc.NdefMessage
@@ -30,6 +31,7 @@ import com.hexman1999.tapcraft.data.model.WriteRecord
 import com.hexman1999.tapcraft.nfc.NfcHardwareEngine
 import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
+import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -108,6 +110,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _memoryDump = MutableStateFlow<Type2MemoryDump?>(null)
     val memoryDump: StateFlow<Type2MemoryDump?> = _memoryDump.asStateFlow()
+
+    private val _emulationActive = MutableStateFlow(false)
+    val emulationActive: StateFlow<Boolean> = _emulationActive.asStateFlow()
 
     private val _mifareCard = MutableStateFlow<MifareCard?>(null)
     val mifareCard: StateFlow<MifareCard?> = _mifareCard.asStateFlow()
@@ -383,6 +388,34 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _pendingTaskStack.value = PendingTaskStack(result.accepted, rejected)
+    }
+
+    /**
+     * Serves the queued NDEF message as an ISO-DEP Type 4 tag. Android cannot emulate MIFARE
+     * Classic, and phones without host card emulation cannot emulate anything.
+     */
+    fun startEmulation() {
+        val context = getApplication<Application>()
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) {
+            viewModelScope.launch { _snackbarEvents.emit("This phone does not support NFC card emulation") }
+            return
+        }
+        val records = _writeRecords.value
+        if (records.isEmpty()) {
+            viewModelScope.launch { _snackbarEvents.emit("Add a record to the write queue first") }
+            return
+        }
+        val message = NdefCodec.buildNdefMessage(records).toByteArray()
+        EmulatedNdef.start(message)
+        _emulationActive.value = true
+        viewModelScope.launch {
+            _snackbarEvents.emit("Emulating ${records.size} record(s) as a Type 4 tag")
+        }
+    }
+
+    fun stopEmulation() {
+        EmulatedNdef.stop()
+        _emulationActive.value = false
     }
 
     fun clearMifareCard() {

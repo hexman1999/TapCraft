@@ -115,4 +115,11 @@
     <string name="mifare_classic_subtitle">Sectors and blocks</string>
     <string name="mifare_unavailable_title">MIFARE Classic is not available on this phone</string>
     <string name="mifare_card">MIFARE Card</string>
+    <string name="emulate_tag">Emulate Tag</string>
+    <string name="emulate_tag_subtitle">Phone acts as a Type 4 tag</string>
+    <string name="emulate_tag_description">Serves the queued NDEF message as an ISO-DEP Type 4 tag</string>
+    <string name="emulate_tag_on">Emulating the queued message</string>
+    <string name="emulate_tag_off">Emulation is off</string>
+    <string name="emulate_tag_unsupported">This phone does not support NFC card emulation</string>
+    <string name="stop_emulation">Stop</string>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,6 +85,9 @@ fun ToolsScreen(
     memoryDump: Type2MemoryDump?,
     mifareCard: MifareCard?,
     mifareUnavailable: String?,
+    emulationActive: Boolean,
+    onStartEmulation: () -> Unit,
+    onStopEmulation: () -> Unit,
     onStartToolSession: (NfcSessionMode, String?, String?, String?) -> Unit,
     onCopyMemoryDump: () -> Unit,
     onShareMemoryDump: () -> Unit,
@@ -156,6 +160,29 @@ fun ToolsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_memory_dump")
+                    )
+                    ToolBentoTile(
+                        title = stringResource(R.string.emulate_tag),
+                        subtitle = if (emulationActive) {
+                            stringResource(R.string.emulate_tag_on)
+                        } else {
+                            stringResource(R.string.emulate_tag_subtitle)
+                        },
+                        icon = Icons.Rounded.Sensors,
+                        containerColor = if (emulationActive) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                        contentColor = if (emulationActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        onClick = { if (emulationActive) onStopEmulation() else onStartEmulation() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tool_emulate")
                     )
                     ToolBentoTile(
                         title = stringResource(R.string.mifare_classic),

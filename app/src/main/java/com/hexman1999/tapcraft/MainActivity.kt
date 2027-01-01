@@ -221,6 +221,7 @@ private fun TapCraftAppRoot(
     val memoryDump by viewModel.memoryDump.collectAsStateWithLifecycle()
     val mifareCard by viewModel.mifareCard.collectAsStateWithLifecycle()
     val mifareUnavailable by viewModel.mifareUnavailable.collectAsStateWithLifecycle()
+    val emulationActive by viewModel.emulationActive.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -436,6 +437,9 @@ private fun TapCraftAppRoot(
                                 onClearMemoryDump = { viewModel.clearMemoryDump() },
                                 mifareCard = mifareCard,
                                 mifareUnavailable = mifareUnavailable,
+                                emulationActive = emulationActive,
+                                onStartEmulation = { viewModel.startEmulation() },
+                                onStopEmulation = { viewModel.stopEmulation() },
                                 onCopyMifareCard = {
                                     mifareCard?.let { card ->
                                         copyToClipboard(context, card.toText())
