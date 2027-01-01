@@ -326,19 +326,63 @@ object MifareWriteProtect {
                 return Result(false, steps, "That key does not open sector $sector. Nothing on it was changed.")
             }
             val current = runCatching { card.readBlock(trailerBlock) }.getOrNull()
-            val gpb = current?.get(9) ?: NDEF_GPB
-            val trailer = PUBLIC_PROFILE.keyA() + PUBLIC_PROFILE.access + byteArrayOf(gpb) + key
+            if (current == null || current.size != 16) {
+                steps.add(Step(sector, false, "Sector $sector: the trailer could not be read, so it was left alone."))
+                return Result(false, steps, "Sector $sector's trailer could not be read. Nothing on it was changed.")
+            }
+            // A card left by the earlier build carries F0 FF 00: trailer bits 100, whose access bits
+            // MF1S50 Table 7 says can never be written again. Saying so is the only honest answer.
+            if (current.copyOfRange(6, 9).contentEquals(ONE_WAY_ACCESS)) {
+                steps.add(
+                    Step(
+                        sector,
+                        false,
+                        "Sector $sector: this sector carries the old one-way protection, which can never be undone."
+                    )
+                )
+                return Result(
+                    false,
+                    steps,
+                    "Sector $sector was protected by an earlier version of this app, which wrote access bits " +
+                        "that can never be changed again. The protection cannot be removed, and nothing was " +
+                        "written. The card still reads with the public key."
+                )
+            }
+            val decoded = MifareTrailer.decode(current)
+            if (decoded == null || accessBitsWriter(decoded.trailerBits) != "B") {
+                steps.add(
+                    Step(
+                        sector,
+                        false,
+                        "Sector $sector: its access bits can no longer be written with Key B, so it cannot be restored."
+                    )
+                )
+                return Result(
+                    false,
+                    steps,
+                    "Sector $sector is set so that its access bits can no longer be rewritten. Nothing was changed."
+                )
+            }
+            val gpb = current[9]
+            // The public state is the NFC Forum one: public Key A, access bits 7F 07 88, GPB 40, and
+            // the public Key B as well, so the card needs no key of ours to stay maintainable.
+            val publicKeyB = MifareClassicReader.parseKey(NDEF_KEY_A)!!
+            val trailer = PUBLIC_PROFILE.keyA() + PUBLIC_PROFILE.access + byteArrayOf(gpb) + publicKeyB
             val ok = runCatching {
                 card.writeBlock(trailerBlock, trailer)
+                MifareClassicReader.reselect(card)
+                // Read the trailer back with the public Key A, then prove the card still reads a data
+                // block with it: that is what "public again" has to mean.
                 card.authenticateSectorWithKeyA(sector, keyA) &&
                     card.readBlock(trailerBlock).copyOfRange(6, 10)
-                        .contentEquals(PUBLIC_PROFILE.access + gpb)
+                        .contentEquals(PUBLIC_PROFILE.access + gpb) &&
+                    runCatching { card.readBlock(MifareClassicReader.firstBlockOf(sector, is4k)) }.isSuccess
             }.getOrDefault(false)
             if (!ok) {
                 steps.add(Step(sector, false, "Sector $sector: the public trailer did not verify."))
                 return Result(false, steps, "Sector $sector did not verify after the restore. Stopped there.")
             }
-            steps.add(Step(sector, true, "Sector $sector: public trailer restored and read back."))
+            steps.add(Step(sector, true, "Sector $sector: public trailer restored, and the card reads it with the public key."))
         }
         return Result(true, steps, "Write protection is off. The card writes with the public key again.")
     }
