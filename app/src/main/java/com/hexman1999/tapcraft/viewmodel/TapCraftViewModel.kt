@@ -166,6 +166,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.COPY_TARGET -> "Step 2: Write Target Tag" to "Tap the blank destination tag"
             NfcSessionMode.COPY_INFINITE -> "Copy to Infinity" to "Tap blank tags one by one to duplicate"
             NfcSessionMode.ERASE -> "Erase Tag" to "Tap a tag to wipe its NDEF memory"
+            NfcSessionMode.BULK_ERASE -> "Bulk Erase" to "Stay here and tap tag after tag; each one is erased as you go"
+            NfcSessionMode.BULK_FORMAT -> "Bulk Format" to "Stay here and tap tag after tag; each one is formatted as you go"
             NfcSessionMode.FORMAT -> "Format Memory" to "Tap a blank or existing tag to format NDEF"
             NfcSessionMode.LOCK_READ_ONLY -> "Permanent Lock" to "Tap a tag to make it permanently Read-Only"
             NfcSessionMode.SET_PASSWORD -> "Set Password" to "Tap an NTAG213/215/216 tag to lock writes"
@@ -180,7 +182,10 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             subtitle = subtitle,
             isSuccess = null,
             statusText = "",
-            infiniteCount = if (mode == NfcSessionMode.COPY_INFINITE) 0 else _overlayState.value.infiniteCount
+            infiniteCount = if (mode == NfcSessionMode.COPY_INFINITE ||
+                mode == NfcSessionMode.BULK_ERASE ||
+                mode == NfcSessionMode.BULK_FORMAT
+            ) 0 else _overlayState.value.infiniteCount
         )
     }
 
@@ -266,6 +271,25 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                 }
                 NfcSessionMode.ERASE -> handleOpResult(NfcHardwareEngine.eraseTag(tag))
                 NfcSessionMode.FORMAT -> handleOpResult(NfcHardwareEngine.formatTag(tag))
+                NfcSessionMode.BULK_ERASE, NfcSessionMode.BULK_FORMAT -> {
+                    val isErase = mode == NfcSessionMode.BULK_ERASE
+                    val result = if (isErase) NfcHardwareEngine.eraseTag(tag) else NfcHardwareEngine.formatTag(tag)
+                    when (result) {
+                        is NfcOperationResult.Success -> {
+                            playFeedback(success = true)
+                            val done = current.infiniteCount + 1
+                            _overlayState.value = current.copy(
+                                isSuccess = null,
+                                infiniteCount = done,
+                                statusText = "Tag #$done ${if (isErase) "erased" else "formatted"} · tap the next tag"
+                            )
+                        }
+                        is NfcOperationResult.Error -> {
+                            playFeedback(success = false)
+                            _overlayState.value = current.copy(isSuccess = false, statusText = result.message)
+                        }
+                    }
+                }
                 NfcSessionMode.LOCK_READ_ONLY -> handleOpResult(NfcHardwareEngine.lockReadOnly(tag))
                 NfcSessionMode.SET_PASSWORD -> handleOpResult(NfcHardwareEngine.setNtagPassword(tag, pendingPassword))
                 NfcSessionMode.REMOVE_PASSWORD -> handleOpResult(NfcHardwareEngine.removeNtagPassword(tag, pendingPassword))

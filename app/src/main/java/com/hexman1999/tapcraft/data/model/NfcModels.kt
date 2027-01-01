@@ -212,6 +212,8 @@ enum class NfcSessionMode {
     COPY_INFINITE,
     ERASE,
     FORMAT,
+    BULK_ERASE,
+    BULK_FORMAT,
     LOCK_READ_ONLY,
     SET_PASSWORD,
     REMOVE_PASSWORD,

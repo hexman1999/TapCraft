@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.FormatClear
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyOff
+import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Send
@@ -168,6 +169,30 @@ fun ToolsScreen(
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { onStartToolSession(NfcSessionMode.FORMAT, null, null, null) },
                         modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ToolBentoTile(
+                        title = stringResource(R.string.bulk_erase),
+                        subtitle = stringResource(R.string.bulk_erase_subtitle),
+                        icon = Icons.Rounded.LayersClear,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        onClick = { onStartToolSession(NfcSessionMode.BULK_ERASE, null, null, null) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tool_bulk_erase")
+                    )
+                    ToolBentoTile(
+                        title = stringResource(R.string.bulk_format),
+                        subtitle = stringResource(R.string.bulk_format_subtitle),
+                        icon = Icons.Rounded.FormatClear,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        onClick = { onStartToolSession(NfcSessionMode.BULK_FORMAT, null, null, null) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tool_bulk_format")
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

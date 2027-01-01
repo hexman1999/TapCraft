@@ -107,4 +107,8 @@
     <string name="share">Share</string>
     <string name="pages_read">pages read</string>
     <string name="tag_memory">Tag Memory</string>
+    <string name="bulk_erase">Bulk Erase</string>
+    <string name="bulk_erase_subtitle">Tag after tag</string>
+    <string name="bulk_format">Bulk Format</string>
+    <string name="bulk_format_subtitle">Tag after tag</string>
 </resources>
