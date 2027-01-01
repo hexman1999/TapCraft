@@ -113,7 +113,11 @@ object NdefCodec {
             RecordType.APPLICATION -> record.primaryValue.toByteArray(StandardCharsets.UTF_8).size + 15
             RecordType.CONTACT -> buildVCard(record).toByteArray(StandardCharsets.UTF_8).size + 10
             RecordType.WIFI -> buildWifiWscPayload(record).size + 23
-            RecordType.BLUETOOTH -> 8 + 32
+            RecordType.BLUETOOTH -> {
+                val nameBytes = record.secondaryValue.trim().toByteArray(StandardCharsets.UTF_8)
+                val eir = if (nameBytes.isEmpty()) 0 else nameBytes.size.coerceAtMost(248) + 2
+                8 + eir
+            }
             RecordType.RAW_MIME -> {
                 val mimeLen = record.primaryValue.ifBlank { "text/plain" }.length
                 val payload = parseRawPayload(record.secondaryValue).size
@@ -151,7 +155,7 @@ object NdefCodec {
                 NdefRecord.createMime("application/vnd.wfa.wsc", wscBytes)
             }
             RecordType.BLUETOOTH -> {
-                val payload = buildBluetoothOobPayload(record.primaryValue)
+                val payload = buildBluetoothOobPayload(record.primaryValue, record.secondaryValue)
                 NdefRecord.createMime("application/vnd.bluetooth.ep.oob", payload)
             }
             RecordType.RAW_MIME -> {
@@ -294,18 +298,59 @@ object NdefCodec {
         return root.toByteArray()
     }
 
-    private fun buildBluetoothOobPayload(mac: String): ByteArray {
+    /**
+     * Builds Bluetooth BR/EDR Secure Simple Pairing OOB data (NFC Forum AD-BTSSP, table 2):
+     * a 2-byte little-endian length covering the whole block, the 6-byte BD_ADDR in
+     * little-endian order, then optional EIR data. The minimum block is 8 bytes; the EIR
+     * entry for the device name is what makes a reader show a name instead of a bare address.
+     */
+    private fun buildBluetoothOobPayload(mac: String, deviceName: String = ""): ByteArray {
         val clean = mac.replace(":", "").replace("-", "").replace(" ", "").uppercase(Locale.US)
         val macBytes = if (clean.length == 12) {
             hexToBytes(clean).reversedArray() // OOB stores BD_ADDR in little-endian
         } else {
             ByteArray(6)
         }
-        val payload = ByteArray(8)
-        payload[0] = 0x08 // Total OOB length LSB
-        payload[1] = 0x00 // Total OOB length MSB
+        val eir = ByteArrayOutputStream()
+        val nameBytes = deviceName.trim().toByteArray(StandardCharsets.UTF_8)
+        if (nameBytes.isNotEmpty()) {
+            val capped = nameBytes.copyOf(nameBytes.size.coerceAtMost(248))
+            eir.write(capped.size + 1) // EIR AD length covers the type byte
+            eir.write(0x09) // Complete Local Name
+            eir.write(capped)
+        }
+        val eirBytes = eir.toByteArray()
+        val total = 8 + eirBytes.size
+        val payload = ByteArray(total)
+        payload[0] = (total and 0xFF).toByte()
+        payload[1] = ((total shr 8) and 0xFF).toByte()
         System.arraycopy(macBytes, 0, payload, 2, 6)
+        System.arraycopy(eirBytes, 0, payload, 8, eirBytes.size)
         return payload
+    }
+
+    /** Reads an OOB block back: declared length, BD_ADDR and the EIR local name if present. */
+    private fun decodeBluetoothOob(payload: ByteArray): String {
+        if (payload.size < 8) return "Malformed OOB record (${payload.size} B, minimum is 8)"
+        val declared = (payload[0].toInt() and 0xFF) or ((payload[1].toInt() and 0xFF) shl 8)
+        val mac = payload.copyOfRange(2, 8).reversedArray().joinToString(":") { "%02X".format(it) }
+        val end = declared.coerceAtMost(payload.size)
+        val name = StringBuilder()
+        var i = 8
+        while (i + 2 <= end) {
+            val adLength = payload[i].toInt() and 0xFF
+            if (adLength == 0 || i + 1 + adLength > end) break
+            val adType = payload[i + 1].toInt() and 0xFF
+            if (adType == 0x08 || adType == 0x09) {
+                name.append(String(payload, i + 2, adLength - 1, StandardCharsets.UTF_8))
+            }
+            i += 1 + adLength
+        }
+        return buildString {
+            append("MAC: $mac")
+            if (name.isNotBlank()) append("\nName: ${name.toString()}")
+            if (declared != payload.size) append("\nDeclared length $declared B, actual ${payload.size} B")
+        }
     }
 
     private fun writeTlv(out: ByteArrayOutputStream, type: Int, value: ByteArray) {
@@ -379,10 +424,7 @@ object NdefCodec {
                 ParsedNdefRecord(index, tnfName, "Contact", typeStr, "vCard Contact", vcard, hex, payload.size)
             }
             record.tnf == NdefRecord.TNF_MIME_MEDIA && typeStr.equals("application/vnd.bluetooth.ep.oob", true) -> {
-                val mac = if (payload.size >= 8) {
-                    payload.copyOfRange(2, 8).reversedArray().joinToString(":") { "%02X".format(it) }
-                } else hex
-                ParsedNdefRecord(index, tnfName, "Bluetooth", typeStr, "Bluetooth Pairing", "MAC: $mac", hex, payload.size)
+                ParsedNdefRecord(index, tnfName, "Bluetooth", typeStr, "Bluetooth Pairing", decodeBluetoothOob(payload), hex, payload.size)
             }
             record.tnf == NdefRecord.TNF_EXTERNAL_TYPE && typeStr.equals("android.com:pkg", true) -> {
                 val pkg = String(payload, StandardCharsets.UTF_8)
