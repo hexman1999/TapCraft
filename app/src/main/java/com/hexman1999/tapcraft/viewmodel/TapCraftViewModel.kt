@@ -15,6 +15,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hexman1999.tapcraft.TapCraftApplication
 import com.hexman1999.tapcraft.data.codec.NdefCodec
+import com.hexman1999.tapcraft.data.codec.ProfileArchive
 import com.hexman1999.tapcraft.data.codec.TaskPayloadValidator
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.AutomationTask
@@ -686,6 +687,31 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun deleteProfile(id: Long) {
         viewModelScope.launch { repository.deleteProfile(id) }
+    }
+
+    /** Every saved profile as one JSON document. */
+    fun exportProfilesJson(): String = ProfileArchive.encode(allProfiles.value)
+
+    /** Restores profiles from a document made by [exportProfilesJson]. */
+    fun importProfilesJson(json: String) {
+        val parsed = try {
+            ProfileArchive.decode(json)
+        } catch (e: IllegalArgumentException) {
+            viewModelScope.launch { _snackbarEvents.emit(e.message ?: "Could not read that file") }
+            return
+        }
+        if (parsed.isEmpty()) {
+            viewModelScope.launch { _snackbarEvents.emit("That file has no profiles in it") }
+            return
+        }
+        viewModelScope.launch {
+            val added = repository.importProfiles(parsed)
+            val skipped = parsed.size - added
+            _snackbarEvents.emit(
+                if (skipped == 0) "Imported $added profile(s)"
+                else "Imported $added profile(s), skipped $skipped already saved"
+            )
+        }
     }
 
     fun exportWriteJson(): String = NdefCodec.writeRecordsToJson(_writeRecords.value)

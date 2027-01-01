@@ -100,6 +100,8 @@ fun ToolsScreen(
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onRunProfile: (SavedProfileEntity) -> Unit,
+    onExportProfiles: () -> Unit,
+    onImportProfiles: () -> Unit,
     onClearRawLogs: () -> Unit,
     onSetThemeMode: (String) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
@@ -397,6 +399,21 @@ fun ToolsScreen(
                 title = "Saved Profiles",
                 subtitle = "${profiles.size} reusable tag & task template(s)"
             )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 4.dp)
+            ) {
+                if (profiles.isNotEmpty()) {
+                    TextButton(
+                        onClick = onExportProfiles,
+                        modifier = Modifier.testTag("export_profiles_button")
+                    ) { Text(stringResource(R.string.export_all_profiles)) }
+                }
+                TextButton(
+                    onClick = onImportProfiles,
+                    modifier = Modifier.testTag("import_profiles_button")
+                ) { Text(stringResource(R.string.import_profiles)) }
+            }
         }
         if (profiles.isEmpty()) {
             item {

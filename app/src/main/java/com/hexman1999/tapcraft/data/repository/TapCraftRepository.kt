@@ -56,6 +56,24 @@ class TapCraftRepository(private val dao: TapCraftDao) {
 
     suspend fun deleteProfile(id: Long) = dao.deleteProfileById(id)
 
+    suspend fun allProfilesOnce(): List<SavedProfileEntity> = dao.allProfilesOnce()
+
+    /**
+     * Adds profiles that are not already present. Two profiles count as the same when they have
+     * the same name, kind and payload, so re-importing a file does not duplicate anything.
+     * Returns how many rows were added.
+     */
+    suspend fun importProfiles(profiles: List<SavedProfileEntity>): Int {
+        if (profiles.isEmpty()) return 0
+        val existing = dao.allProfilesOnce()
+            .map { Triple(it.name, it.kind, it.payloadJson) }
+            .toHashSet()
+        val fresh = profiles.filter { Triple(it.name, it.kind, it.payloadJson) !in existing }
+        if (fresh.isEmpty()) return 0
+        dao.insertProfiles(fresh.map { it.copy(id = 0) })
+        return fresh.size
+    }
+
     // Drafts: the in-progress write queue and task stack.
 
     suspend fun loadDraftWriteRecords(): List<WriteRecord> =

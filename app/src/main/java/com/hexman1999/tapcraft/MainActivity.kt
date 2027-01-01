@@ -253,6 +253,30 @@ private fun TapCraftAppRoot(
         }
     }
 
+    val exportProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(viewModel.exportProfilesJson().toByteArray(StandardCharsets.UTF_8))
+                }
+            }
+        }
+    }
+
+    val importProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()?.let { json ->
+                viewModel.importProfilesJson(json)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -499,6 +523,8 @@ private fun TapCraftAppRoot(
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
                                 onRunProfile = { viewModel.runProfileTasks(it) },
+                                onExportProfiles = { exportProfilesLauncher.launch("tapcraft-profiles.json") },
+                                onImportProfiles = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
                                 onClearRawLogs = { viewModel.clearRawLogs() },
                                 onSetThemeMode = { viewModel.setThemeMode(it) },
                                 onSetDynamicColor = { viewModel.setDynamicColor(it) },

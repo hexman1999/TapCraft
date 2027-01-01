@@ -27,6 +27,12 @@ interface TapCraftDao {
     @Query("SELECT * FROM saved_profiles WHERE kind = :kind ORDER BY updatedAtMs DESC")
     fun observeProfilesByKind(kind: String): Flow<List<SavedProfileEntity>>
 
+    @Query("SELECT * FROM saved_profiles ORDER BY updatedAtMs DESC")
+    suspend fun allProfilesOnce(): List<SavedProfileEntity>
+
+    @Insert
+    suspend fun insertProfiles(profiles: List<SavedProfileEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfile(profile: SavedProfileEntity): Long
 

@@ -169,4 +169,6 @@
     <string name="nothing_has_run_yet">Nothing has run yet. Review the steps, then choose.</string>
     <string name="save_as_stack">Save as stack</string>
     <string name="run_profile">Run this profile</string>
+    <string name="export_all_profiles">Export all</string>
+    <string name="import_profiles">Import</string>
 </resources>
