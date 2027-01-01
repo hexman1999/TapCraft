@@ -586,11 +586,19 @@ fun ToolsScreen(
                                 modifier = Modifier.testTag("probe_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.try_key)) }
                         }
-                        if (sector.writable) {
+                        if (sector.canRestore) {
                             TextButton(
                                 onClick = { onRepairMifareSector(sector.sector) },
                                 modifier = Modifier.testTag("repair_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.repair_sector)) }
+                        } else {
+                            sector.restoreBlockedReason?.let { reason ->
+                                Text(
+                                    reason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

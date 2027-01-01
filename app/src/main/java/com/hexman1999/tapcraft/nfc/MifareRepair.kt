@@ -31,7 +31,11 @@ object MifareRepair {
         val trailer: String?,
         /** The decoded access bits of the trailer, so the row says what the sector allows. */
         val decoded: MifareTrailer.Decoded?,
-        val verdict: String
+        val verdict: String,
+        /** False when the trailer bits themselves forbid a write with any key we hold. */
+        val canRestore: Boolean,
+        /** Plain words for why Restore is not offered, or null when it is. */
+        val restoreBlockedReason: String?
     )
 
     data class Report(
@@ -109,6 +113,22 @@ object MifareRepair {
                 decoded = MifareTrailer.decode(raw)
             }
         }
+        // Restoring means writing the trailer, and the trailer bits decide who may: Key A, Key B or
+        // nobody. Offering the button otherwise promises a write the card will refuse.
+        val writeKey = decoded?.trailerWriteKey
+        val canRestore = when (writeKey) {
+            "A" -> keysA.isNotEmpty()
+            "B" -> keysB.isNotEmpty()
+            else -> false
+        }
+        val restoreBlockedReason = when {
+            decoded == null -> "Restore needs the trailer, and it could not be read."
+            writeKey == null -> "Restore is not possible: these access bits let nobody rewrite this trailer."
+            writeKey == "A" && keysA.isEmpty() -> "Restore needs Key A, and no default Key A opens this sector."
+            writeKey == "B" && keysB.isEmpty() ->
+                "Restore needs Key B, and no default Key B opens this sector. Use Try key to find the key that does."
+            else -> null
+        }
         val verdict = when {
             opened == null -> "Unrecoverable: no default key opens this sector."
             trailer == null ->
@@ -126,7 +146,9 @@ object MifareRepair {
             writable = opened != null,
             trailer = trailer,
             decoded = decoded,
-            verdict = verdict
+            verdict = verdict,
+            canRestore = canRestore,
+            restoreBlockedReason = restoreBlockedReason
         )
     }
 
@@ -151,6 +173,13 @@ object MifareRepair {
         val state = inspectSector(card, sector)
         if (state.openedWith == null) {
             return SectorResult(sector, false, "Sector $sector: no default key opens it, so it was not touched.")
+        }
+        if (!state.canRestore) {
+            return SectorResult(
+                sector,
+                false,
+                "Sector $sector: " + (state.restoreBlockedReason ?: "the trailer cannot be rewritten with a key this app holds.")
+            )
         }
         val blocks = MifareClassicReader.blocksInSector(
             sector,

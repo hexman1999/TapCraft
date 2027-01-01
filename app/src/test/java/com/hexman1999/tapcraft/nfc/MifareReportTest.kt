@@ -29,7 +29,9 @@ class MifareReportTest {
             writable = true,
             trailer = MifareClassicReader.formatBlock(trailer),
             decoded = MifareTrailer.decode(trailer),
-            verdict = "Opens with Key A D3F7D3F7D3F7; the trailer can be put back to factory defaults."
+            verdict = "Opens with Key A D3F7D3F7D3F7; the trailer can be put back to factory defaults.",
+            canRestore = true,
+            restoreBlockedReason = null
         )
         val report = MifareReport.build(header, listOf(state))
         assertTrue(report.contains("UID: 5D:0C:D2:EE"))
@@ -58,7 +60,9 @@ class MifareReportTest {
             writable = false,
             trailer = null,
             decoded = null,
-            verdict = "Unrecoverable: no default key opens this sector."
+            verdict = "Unrecoverable: no default key opens this sector.",
+            canRestore = false,
+            restoreBlockedReason = "Restore needs the trailer, and it could not be read."
         )
         val report = MifareReport.build(header, listOf(state))
         assertTrue(report.contains("Key A: no default key"))
