@@ -68,6 +68,7 @@ import com.hexman1999.tapcraft.data.model.RecordType
 import com.hexman1999.tapcraft.data.model.WriteRecord
 import com.hexman1999.tapcraft.ui.components.ExpressiveEmptyState
 import com.hexman1999.tapcraft.ui.components.SaveProfileDialog
+import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
 import com.hexman1999.tapcraft.ui.components.SectionHeader
 import com.hexman1999.tapcraft.ui.components.TagMemoryProgressBar
 import com.hexman1999.tapcraft.ui.components.recordIcon
@@ -93,6 +94,7 @@ fun WriteScreen(
     var editingRecord by remember { mutableStateOf<WriteRecord?>(null) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var confirmClearAll by remember { mutableStateOf(false) }
 
     val totalBytes = remember(records) { NdefCodec.estimateMessageByteSize(records) }
     val chipHint = remember(totalBytes) { NdefCodec.recommendedTagChip(totalBytes) }
@@ -158,7 +160,7 @@ fun WriteScreen(
                                     text = { Text(stringResource(R.string.clear_all_records)) },
                                     leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
                                     enabled = records.isNotEmpty(),
-                                    onClick = { showMoreMenu = false; onClearAll() }
+                                    onClick = { showMoreMenu = false; confirmClearAll = true }
                                 )
                             }
                         }
@@ -290,6 +292,19 @@ fun WriteScreen(
                 onAddOrUpdate(updated)
                 editingRecord = null
             }
+        )
+    }
+
+    if (confirmClearAll) {
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_clear_queue_title),
+            message = stringResource(R.string.confirm_clear_queue_message),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                confirmClearAll = false
+                onClearAll()
+            },
+            onDismiss = { confirmClearAll = false }
         )
     }
 

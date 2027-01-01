@@ -123,4 +123,24 @@
     <string name="emulate_tag_unsupported">This phone does not support NFC card emulation</string>
     <string name="stop_emulation">Stop</string>
     <string name="formatted_no_records">Formatted, no records</string>
+    <string name="confirm_erase_title">Erase this tag?</string>
+    <string name="confirm_erase_message">The first tag you tap will have its NDEF message wiped. The tag keeps working, but what is on it now is gone.</string>
+    <string name="confirm_format_title">Format this tag?</string>
+    <string name="confirm_format_message">The first tag you tap will be reformatted as empty NDEF memory. Anything it holds now is lost.</string>
+    <string name="confirm_bulk_erase_title">Erase tag after tag?</string>
+    <string name="confirm_bulk_erase_message">This stays on: every tag you tap from now on is erased, one after another, until you close the sheet.</string>
+    <string name="confirm_bulk_format_title">Format tag after tag?</string>
+    <string name="confirm_bulk_format_message">This stays on: every tag you tap from now on is reformatted, one after another, until you close the sheet.</string>
+    <string name="erase_anyway">Erase</string>
+    <string name="confirm_clear_history_title">Clear scan history?</string>
+    <string name="confirm_clear_history_message">Every saved tag in the history is removed from this device. The tags themselves are not touched.</string>
+    <string name="confirm_clear_queue_title">Clear the write queue?</string>
+    <string name="confirm_clear_queue_message">Every record queued for writing is removed. Saved profiles are not affected.</string>
+    <string name="confirm_clear_tasks_title">Clear the task stack?</string>
+    <string name="confirm_clear_tasks_message">Every task in the stack is removed. Saved profiles are not affected.</string>
+    <string name="confirm_delete_profile_title">Delete this profile?</string>
+    <string name="confirm_delete_profile_message">%1$s is removed from this device.</string>
+    <string name="confirm_delete_task_title">Remove this task?</string>
+    <string name="confirm_delete_task_message">%1$s is removed from the stack.</string>
+    <string name="delete">Delete</string>
 </resources>

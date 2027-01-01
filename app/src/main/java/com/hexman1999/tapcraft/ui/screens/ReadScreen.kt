@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +72,7 @@ import com.hexman1999.tapcraft.data.model.ParsedNdefRecord
 import com.hexman1999.tapcraft.data.model.ScannedTagInfo
 import com.hexman1999.tapcraft.ui.components.ExpressiveEmptyState
 import com.hexman1999.tapcraft.ui.components.NfcStatusPill
+import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
 import com.hexman1999.tapcraft.ui.components.SectionHeader
 import com.hexman1999.tapcraft.ui.components.TagMemoryProgressBar
 import com.hexman1999.tapcraft.ui.theme.HeroDeepNavy
@@ -94,6 +100,7 @@ fun ReadScreen(
     onRunTaskJson: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var confirmClearHistory by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
@@ -144,7 +151,7 @@ fun ReadScreen(
                     title = "Scan History",
                     subtitle = "${history.size} saved tag(s) on device",
                     trailing = {
-                        TextButton(onClick = onClearHistory) {
+                        TextButton(onClick = { confirmClearHistory = true }) {
                             Text(stringResource(R.string.clear))
                         }
                     }
@@ -159,6 +166,19 @@ fun ReadScreen(
                 )
             }
         }
+    }
+
+    if (confirmClearHistory) {
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_clear_history_title),
+            message = stringResource(R.string.confirm_clear_history_message),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                confirmClearHistory = false
+                onClearHistory()
+            },
+            onDismiss = { confirmClearHistory = false }
+        )
     }
 }
 

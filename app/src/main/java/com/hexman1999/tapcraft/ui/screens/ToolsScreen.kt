@@ -72,6 +72,7 @@ import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
+import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
 import com.hexman1999.tapcraft.ui.components.SectionHeader
 import com.hexman1999.tapcraft.ui.theme.MonoFontFamily
 import com.hexman1999.tapcraft.ui.theme.StatusSuccess
@@ -107,6 +108,9 @@ fun ToolsScreen(
     modifier: Modifier = Modifier
 ) {
     var showLockConfirm by remember { mutableStateOf(false) }
+    var pendingTagWipe by remember { mutableStateOf<NfcSessionMode?>(null) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
+    var pendingProfileDelete by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var showPasswordDialog by remember { mutableStateOf<Boolean?>(null) } // true=set, false=remove
     var showRawConsole by remember { mutableStateOf(false) }
 
@@ -203,7 +207,7 @@ fun ToolsScreen(
                         icon = Icons.Rounded.CleaningServices,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onStartToolSession(NfcSessionMode.ERASE, null, null, null) },
+                        onClick = { pendingTagWipe = NfcSessionMode.ERASE },
                         modifier = Modifier.weight(1f)
                     )
                     ToolBentoTile(
@@ -212,7 +216,7 @@ fun ToolsScreen(
                         icon = Icons.Rounded.FormatClear,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onStartToolSession(NfcSessionMode.FORMAT, null, null, null) },
+                        onClick = { pendingTagWipe = NfcSessionMode.FORMAT },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -223,7 +227,7 @@ fun ToolsScreen(
                         icon = Icons.Rounded.LayersClear,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onStartToolSession(NfcSessionMode.BULK_ERASE, null, null, null) },
+                        onClick = { pendingTagWipe = NfcSessionMode.BULK_ERASE },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_bulk_erase")
@@ -234,7 +238,7 @@ fun ToolsScreen(
                         icon = Icons.Rounded.FormatClear,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onStartToolSession(NfcSessionMode.BULK_FORMAT, null, null, null) },
+                        onClick = { pendingTagWipe = NfcSessionMode.BULK_FORMAT },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_bulk_format")
@@ -468,7 +472,7 @@ fun ToolsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onDeleteProfile(profile.id) }) {
+                        IconButton(onClick = { pendingProfileDelete = profile }) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_profile), modifier = Modifier.size(20.dp))
                         }
                     }
@@ -506,7 +510,7 @@ fun ToolsScreen(
                     PrefToggleRow("Sound chime on scan", preferences.soundOnScan, onSetSound)
                     PrefToggleRow("Auto-open URL after read", preferences.autoOpenUrl, onSetAutoOpenUrl)
                     TextButton(
-                        onClick = onClearHistory,
+                        onClick = { confirmClearHistory = true },
                         modifier = Modifier.align(Alignment.End)
                     ) {
                         Text(stringResource(R.string.clear_scan_history))
@@ -514,6 +518,51 @@ fun ToolsScreen(
                 }
             }
         }
+    }
+
+    pendingTagWipe?.let { mode ->
+        val (titleRes, messageRes) = when (mode) {
+            NfcSessionMode.BULK_ERASE -> R.string.confirm_bulk_erase_title to R.string.confirm_bulk_erase_message
+            NfcSessionMode.BULK_FORMAT -> R.string.confirm_bulk_format_title to R.string.confirm_bulk_format_message
+            NfcSessionMode.FORMAT -> R.string.confirm_format_title to R.string.confirm_format_message
+            else -> R.string.confirm_erase_title to R.string.confirm_erase_message
+        }
+        ConfirmDestructiveDialog(
+            title = stringResource(titleRes),
+            message = stringResource(messageRes),
+            confirmLabel = stringResource(R.string.erase_anyway),
+            onConfirm = {
+                pendingTagWipe = null
+                onStartToolSession(mode, null, null, null)
+            },
+            onDismiss = { pendingTagWipe = null }
+        )
+    }
+
+    if (confirmClearHistory) {
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_clear_history_title),
+            message = stringResource(R.string.confirm_clear_history_message),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                confirmClearHistory = false
+                onClearHistory()
+            },
+            onDismiss = { confirmClearHistory = false }
+        )
+    }
+
+    pendingProfileDelete?.let { profile ->
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_delete_profile_title),
+            message = stringResource(R.string.confirm_delete_profile_message, profile.name),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                pendingProfileDelete = null
+                onDeleteProfile(profile.id)
+            },
+            onDismiss = { pendingProfileDelete = null }
+        )
     }
 
     if (showLockConfirm) {

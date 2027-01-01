@@ -62,6 +62,7 @@ import com.hexman1999.tapcraft.data.model.TaskCategory
 import com.hexman1999.tapcraft.data.model.TaskType
 import com.hexman1999.tapcraft.ui.components.ExpressiveEmptyState
 import com.hexman1999.tapcraft.ui.components.SaveProfileDialog
+import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
 import com.hexman1999.tapcraft.ui.components.SectionHeader
 import com.hexman1999.tapcraft.ui.components.taskIcon
 import com.hexman1999.tapcraft.ui.theme.MonoFontFamily
@@ -83,6 +84,8 @@ fun TasksScreen(
     modifier: Modifier = Modifier
 ) {
     var showTaskPicker by remember { mutableStateOf(false) }
+    var confirmClearTasks by remember { mutableStateOf(false) }
+    var pendingTaskDelete by remember { mutableStateOf<AutomationTask?>(null) }
     var editingTask by remember { mutableStateOf<AutomationTask?>(null) }
     var showSaveDialog by remember { mutableStateOf(false) }
 
@@ -254,7 +257,7 @@ fun TasksScreen(
                     title = "Automation Sequence",
                     subtitle = "Runs top to bottom when tapped",
                     trailing = {
-                        TextButton(onClick = onClearAll) { Text(stringResource(R.string.clear)) }
+                        TextButton(onClick = { confirmClearTasks = true }) { Text(stringResource(R.string.clear)) }
                     }
                 )
             }
@@ -268,7 +271,7 @@ fun TasksScreen(
                     onEdit = { editingTask = task },
                     onMoveUp = { onMove(task.id, -1) },
                     onMoveDown = { onMove(task.id, 1) },
-                    onDelete = { onDelete(task.id) }
+                    onDelete = { pendingTaskDelete = task }
                 )
             }
         }
@@ -331,6 +334,32 @@ fun TasksScreen(
                 onAddOrUpdate(updated)
                 editingTask = null
             }
+        )
+    }
+
+    if (confirmClearTasks) {
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_clear_tasks_title),
+            message = stringResource(R.string.confirm_clear_tasks_message),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                confirmClearTasks = false
+                onClearAll()
+            },
+            onDismiss = { confirmClearTasks = false }
+        )
+    }
+
+    pendingTaskDelete?.let { task ->
+        ConfirmDestructiveDialog(
+            title = stringResource(R.string.confirm_delete_task_title),
+            message = stringResource(R.string.confirm_delete_task_message, task.type.title),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = {
+                pendingTaskDelete = null
+                onDelete(task.id)
+            },
+            onDismiss = { pendingTaskDelete = null }
         )
     }
 
