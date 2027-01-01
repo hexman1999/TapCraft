@@ -68,12 +68,22 @@ object NfcHardwareEngine {
             isWritable = ndef.isWritable
             canMakeReadOnly = ndef.canMakeReadOnly()
             memoryMax = ndef.maxSize
+            // ndef.type only knows the four NFC Forum types. Anything else (MIFARE Classic
+            // carrying NDEF, for one) is labelled from the technology list, so the subtitle can
+            // never contradict the chip name above it.
             dataFormat = when (ndef.type) {
                 Ndef.NFC_FORUM_TYPE_1 -> "NFC Forum Type 1"
                 Ndef.NFC_FORUM_TYPE_2 -> "NFC Forum Type 2"
                 Ndef.NFC_FORUM_TYPE_3 -> "NFC Forum Type 3"
                 Ndef.NFC_FORUM_TYPE_4 -> "NFC Forum Type 4"
-                else -> "ISO/IEC 15693 / Type 5"
+                else -> TagFormatLabels.fallbackNdefLabel(
+                    hasMifareClassic = MifareClassic.get(tag) != null,
+                    hasNfcV = nfcV != null,
+                    hasNfcF = nfcF != null,
+                    hasIsoDep = isoDep != null,
+                    hasNfcB = nfcB != null,
+                    hasNfcA = nfcA != null
+                )
             }
             try {
                 ndef.connect()
