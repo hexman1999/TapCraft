@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.hexman1999.tapcraft"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.tapcraft.nfcxrk"
+    applicationId = "com.hexman1999.tapcraft"
     minSdk = 24
     targetSdk = 37
     versionCode = 1
