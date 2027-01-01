@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatClear
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.Lock
@@ -35,6 +36,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +66,7 @@ import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
+import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.ui.components.SectionHeader
 import com.hexman1999.tapcraft.ui.theme.MonoFontFamily
@@ -75,7 +78,11 @@ fun ToolsScreen(
     profiles: List<SavedProfileEntity>,
     preferences: UserPreferences,
     rawLogs: List<RawCommandLog>,
+    memoryDump: Type2MemoryDump?,
     onStartToolSession: (NfcSessionMode, String?, String?, String?) -> Unit,
+    onCopyMemoryDump: () -> Unit,
+    onShareMemoryDump: () -> Unit,
+    onClearMemoryDump: () -> Unit,
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onClearRawLogs: () -> Unit,
@@ -128,6 +135,19 @@ fun ToolsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_copy_infinity")
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ToolBentoTile(
+                        title = stringResource(R.string.memory_dump),
+                        subtitle = stringResource(R.string.memory_dump_subtitle),
+                        icon = Icons.Rounded.GridOn,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = { onStartToolSession(NfcSessionMode.MEMORY_DUMP, null, null, null) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tool_memory_dump")
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -196,6 +216,57 @@ fun ToolsScreen(
         }
 
         // Saved Profiles section
+        memoryDump?.let { dump ->
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            stringResource(R.string.tag_memory),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            "${dump.chip} · UID ${dump.uidHex} · ${dump.pages.size} ${stringResource(R.string.pages_read)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        dump.error?.let { note ->
+                            Text(
+                                note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = dump.pages.take(64).joinToString("\n") { page ->
+                                "%04X  %-16s %s".format(page.index, page.hex, page.ascii)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = MonoFontFamily
+                        )
+                        if (dump.pages.size > 64) {
+                            Text(
+                                "… ${dump.pages.size - 64} more pages in the copy/share text",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = onCopyMemoryDump) { Text(stringResource(R.string.copy)) }
+                            FilledTonalButton(onClick = onShareMemoryDump) { Text(stringResource(R.string.share)) }
+                            TextButton(onClick = onClearMemoryDump) { Text(stringResource(R.string.clear)) }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             SectionHeader(
                 title = "Saved Profiles",

@@ -218,6 +218,7 @@ private fun TapCraftAppRoot(
     val overlayState by viewModel.overlayState.collectAsStateWithLifecycle()
     val rawLogs by viewModel.rawCommandLogs.collectAsStateWithLifecycle()
     val pendingTasks by viewModel.pendingTaskStack.collectAsStateWithLifecycle()
+    val memoryDump by viewModel.memoryDump.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -420,6 +421,17 @@ private fun TapCraftAppRoot(
                                 profiles = profiles,
                                 preferences = prefs,
                                 rawLogs = rawLogs,
+                                memoryDump = memoryDump,
+                                onCopyMemoryDump = {
+                                    memoryDump?.let { dump ->
+                                        copyToClipboard(context, dump.toText())
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Memory dump copied")
+                                        }
+                                    }
+                                },
+                                onShareMemoryDump = { memoryDump?.let { shareText(context, it.toText()) } },
+                                onClearMemoryDump = { viewModel.clearMemoryDump() },
                                 onStartToolSession = { mode, pwd, hex, tech ->
                                     viewModel.startSession(mode, password = pwd, rawHex = hex, rawTech = tech)
                                 },

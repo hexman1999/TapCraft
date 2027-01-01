@@ -23,11 +23,13 @@ import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.RecordType
 import com.hexman1999.tapcraft.data.model.ScannedTagInfo
 import com.hexman1999.tapcraft.data.model.TaskType
+import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.data.model.WriteRecord
 import com.hexman1999.tapcraft.nfc.NfcHardwareEngine
 import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
+import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -102,6 +104,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     private val _overlayState = MutableStateFlow(NfcOverlayState())
     val overlayState: StateFlow<NfcOverlayState> = _overlayState.asStateFlow()
 
+    private val _memoryDump = MutableStateFlow<Type2MemoryDump?>(null)
+    val memoryDump: StateFlow<Type2MemoryDump?> = _memoryDump.asStateFlow()
+
     private val _rawCommandLogs = MutableStateFlow<List<RawCommandLog>>(emptyList())
     val rawCommandLogs: StateFlow<List<RawCommandLog>> = _rawCommandLogs.asStateFlow()
 
@@ -164,6 +169,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.FORMAT -> "Format Memory" to "Tap a blank or existing tag to format NDEF"
             NfcSessionMode.LOCK_READ_ONLY -> "Permanent Lock" to "Tap a tag to make it permanently Read-Only"
             NfcSessionMode.SET_PASSWORD -> "Set Password" to "Tap an NTAG213/215/216 tag to lock writes"
+            NfcSessionMode.MEMORY_DUMP -> "Memory Dump" to "Tap an NTAG213/215/216 or Ultralight tag to read every page"
             NfcSessionMode.REMOVE_PASSWORD -> "Remove Password" to "Tap your protected NTAG tag to unlock"
             NfcSessionMode.RAW_COMMAND -> "Send Raw Command" to "$pendingRawTech · $pendingRawCommandHex"
             NfcSessionMode.IDLE -> "" to ""
@@ -263,6 +269,19 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                 NfcSessionMode.LOCK_READ_ONLY -> handleOpResult(NfcHardwareEngine.lockReadOnly(tag))
                 NfcSessionMode.SET_PASSWORD -> handleOpResult(NfcHardwareEngine.setNtagPassword(tag, pendingPassword))
                 NfcSessionMode.REMOVE_PASSWORD -> handleOpResult(NfcHardwareEngine.removeNtagPassword(tag, pendingPassword))
+                NfcSessionMode.MEMORY_DUMP -> {
+                    val dump = Type2MemoryReader.read(tag)
+                    _memoryDump.value = dump
+                    playFeedback(success = dump.pages.isNotEmpty())
+                    _overlayState.value = current.copy(
+                        isSuccess = dump.pages.isNotEmpty(),
+                        statusText = if (dump.pages.isEmpty()) {
+                            dump.error ?: "No memory could be read."
+                        } else {
+                            "${dump.chip} · ${dump.pages.size} pages (${dump.pages.size * 4} bytes) read"
+                        }
+                    )
+                }
                 NfcSessionMode.RAW_COMMAND -> {
                     val log = NfcHardwareEngine.sendRawCommand(tag, pendingRawCommandHex, pendingRawTech)
                     _rawCommandLogs.value = listOf(log) + _rawCommandLogs.value.take(29)
@@ -311,6 +330,10 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _pendingTaskStack.value = PendingTaskStack(result.accepted, rejected)
+    }
+
+    fun clearMemoryDump() {
+        _memoryDump.value = null
     }
 
     fun dismissPendingTaskStack() {

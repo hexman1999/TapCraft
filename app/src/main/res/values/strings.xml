@@ -100,4 +100,11 @@
     <string name="wi_fi_preset">Wi-Fi Preset</string>
     <string name="wifi_hidden_network_note">Wi-Fi Simple Configuration has no hidden-network flag: the SSID is written into the tag whether the network broadcasts it or not, so this only labels the record.</string>
     <string name="write_tag">Write Tag</string>
+    <string name="memory_dump">Memory Dump</string>
+    <string name="memory_dump_subtitle">Every page, raw</string>
+    <string name="memory_dump_empty">No dump yet. Read a Type 2 tag to see its memory.</string>
+    <string name="copy">Copy</string>
+    <string name="share">Share</string>
+    <string name="pages_read">pages read</string>
+    <string name="tag_memory">Tag Memory</string>
 </resources>

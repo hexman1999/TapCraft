@@ -215,6 +215,7 @@ enum class NfcSessionMode {
     LOCK_READ_ONLY,
     SET_PASSWORD,
     REMOVE_PASSWORD,
+    MEMORY_DUMP,
     RAW_COMMAND
 }
 
