@@ -8,6 +8,8 @@ import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.MifareClassic
+import android.nfc.tech.Ndef
+import android.nfc.tech.NdefFormatable
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -35,6 +37,7 @@ import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
 import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
+import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
@@ -130,6 +133,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     val mifareRepairResults: StateFlow<List<MifareRepair.SectorResult>> = _mifareRepairResults.asStateFlow()
 
     private var pendingRepairSector: Int? = null
+
+    private val _mifareFormatSteps = MutableStateFlow<List<MifareClassicFormat.Step>>(emptyList())
+    val mifareFormatSteps: StateFlow<List<MifareClassicFormat.Step>> = _mifareFormatSteps.asStateFlow()
 
     private val _ntagDiagnosis = MutableStateFlow<String?>(null)
     val ntagDiagnosis: StateFlow<String?> = _ntagDiagnosis.asStateFlow()
@@ -332,6 +338,19 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                 // staying armed for the next card.
                 NfcSessionMode.ERASE, NfcSessionMode.FORMAT -> {
                     val isErase = mode == NfcSessionMode.ERASE
+                    // A MIFARE Classic Android cannot read is not "unsupported": its trailers are
+                    // on the factory keys, and putting the NFC keys back is what makes it a tag again.
+                    val classic = if (isErase) null else MifareClassic.get(tag)
+                    if (classic != null && Ndef.get(tag) == null && NdefFormatable.get(tag) == null) {
+                        val prep = MifareClassicFormat.prepare(classic)
+                        _mifareFormatSteps.value = prep.steps
+                        playFeedback(success = prep.ok)
+                        _overlayState.value = current.copy(isSuccess = prep.ok, statusText = prep.message)
+                        _snackbarEvents.emit(prep.message)
+                        // The session stays armed when the card was prepared: the next tap lets
+                        // Android write the directory and the empty NDEF message on a fresh read.
+                        if (!prep.ok) dismissSession()
+                    } else {
                     val result = if (isErase) NfcHardwareEngine.eraseTag(tag) else NfcHardwareEngine.formatTag(tag)
                     when (result) {
                         is NfcOperationResult.Success -> {
@@ -346,6 +365,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                             playFeedback(success = false)
                             _overlayState.value = current.copy(isSuccess = false, statusText = result.message)
                         }
+                    }
                     }
                 }
                 NfcSessionMode.BULK_ERASE, NfcSessionMode.BULK_FORMAT -> {

@@ -71,6 +71,7 @@ import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
+import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
@@ -105,6 +106,7 @@ fun ToolsScreen(
     mifareRepair: MifareRepair.Report?,
     mifareRepairResults: List<MifareRepair.SectorResult>,
     ntagDiagnosis: String?,
+    mifareFormatSteps: List<MifareClassicFormat.Step>,
     onReadTagProtection: () -> Unit,
     onClearTagProtection: () -> Unit,
     onStartMifareDiagnostic: () -> Unit,
@@ -486,6 +488,19 @@ fun ToolsScreen(
                                 modifier = Modifier.testTag("repair_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.repair_sector)) }
                         }
+                    }
+                }
+            }
+        }
+        if (mifareFormatSteps.isNotEmpty()) {
+            item {
+                Column {
+                    Text(
+                        stringResource(R.string.card_prepare_results),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    mifareFormatSteps.forEach { step ->
+                        Text(step.message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

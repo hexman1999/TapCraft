@@ -177,4 +177,5 @@
     <string name="repair_sector">Restore</string>
     <string name="repair_results">Repair results</string>
     <string name="read_tag_protection">Read tag protection</string>
+    <string name="card_prepare_results">Card preparation</string>
 </resources>
