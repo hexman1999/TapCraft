@@ -116,19 +116,35 @@ object MifareRepair {
             card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
         )
         val trailerBlock = sector * blocks + blocks - 1
-        return try {
-            card.writeBlock(trailerBlock, FACTORY_TRAILER)
-            // Writing the trailer replaces the keys, so the read-back needs the new key.
-            val reopened = card.authenticateSectorWithKeyA(sector, MifareClassicReader.parseKey("FFFFFFFFFFFF"))
-            val readBack = if (reopened) MifareClassicReader.formatBlock(card.readBlock(trailerBlock)) else null
-            if (readBack != null && readBack.replace(" ", "").equals(FACTORY_TRAILER_HEX, ignoreCase = true)) {
-                SectorResult(sector, true, "Sector $sector: trailer restored to factory defaults and read back.")
-            } else {
-                SectorResult(sector, false, "Sector $sector: the write went out but the trailer did not read back as factory.")
+        val factoryKey = MifareClassicReader.parseKey("FFFFFFFFFFFF")!!
+        // The write goes through the retrying writer: a card that slips in the field gets another
+        // try, and nothing counts as written until the block reads back.
+        val outcome = MifareWriter.writeVerified(
+            card = card,
+            block = trailerBlock,
+            data = FACTORY_TRAILER,
+            sector = sector,
+            label = "the factory trailer",
+            authenticate = {
+                runCatching { card.authenticateSectorWithKeyA(sector, factoryKey) }.getOrDefault(false) ||
+                    runCatching { card.authenticateSectorWithKeyB(sector, factoryKey) }.getOrDefault(false) ||
+                    state.openedWith!!.let { opened ->
+                        val hex = opened.substringAfterLast(' ')
+                        val key = MifareClassicReader.parseKey(hex)
+                        if (key == null) false else if (opened.startsWith("Key A")) {
+                            runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
+                        } else {
+                            runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)
+                        }
+                    }
+            },
+            verify = { readBack ->
+                MifareClassicReader.formatBlock(readBack).replace(" ", "")
+                    .equals(FACTORY_TRAILER_HEX, ignoreCase = true) ||
+                    MifareTrailer.isFactoryTrailer(readBack)
             }
-        } catch (e: Exception) {
-            SectorResult(sector, false, "Sector $sector: the card refused the write (${e.message ?: "no answer"}).")
-        }
+        )
+        return SectorResult(sector, outcome.ok, outcome.message)
     }
 
     /** Repairs every sector a default key opens, and reports the ones it left alone. */

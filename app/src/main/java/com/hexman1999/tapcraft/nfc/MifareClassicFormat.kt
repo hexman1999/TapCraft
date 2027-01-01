@@ -89,19 +89,31 @@ object MifareClassicFormat {
                 steps.add(Step(sector, false, "Sector $sector: refused, the access bits are not one of the NFC settings."))
                 continue
             }
-            val ok = runCatching {
-                card.writeBlock(trailerBlock, trailer(keyA, access, gpb, keyB))
-                // The keys changed with the write, so the proof is a fresh authentication plus a
-                // read-back of the access bits and the GPB.
-                card.authenticateSectorWithKeyA(sector, keyA) &&
-                    card.readBlock(trailerBlock).copyOfRange(6, 10).contentEquals(access + gpb)
-            }.getOrDefault(false)
-            steps.add(
-                if (ok) Step(sector, true, "Sector $sector: NFC trailer written and read back.")
-                else Step(sector, false, "Sector $sector: the card refused the trailer write.")
+            // The write retries a card that slips in the field, and proves itself by reading back
+            // with the new key before anything is reported as done.
+            val outcome = MifareWriter.writeVerified(
+                card = card,
+                block = trailerBlock,
+                data = trailer(keyA, access, gpb, keyB),
+                sector = sector,
+                label = "the NFC trailer",
+                authenticate = {
+                    val current = opened.substringAfterLast(' ')
+                    val key = MifareClassicReader.parseKey(current)
+                    when {
+                        key == null -> false
+                        opened.startsWith("Key A") -> runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
+                        else -> runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)
+                    }
+                },
+                verify = { readBack ->
+                    runCatching { card.authenticateSectorWithKeyA(sector, keyA) }.getOrDefault(false) &&
+                        readBack.copyOfRange(6, 10).contentEquals(access + gpb)
+                }
             )
-            if (!ok) {
-                return Result(false, steps, "Sector $sector refused the change. Stop here and check the card.")
+            steps.add(Step(sector, outcome.ok, outcome.message))
+            if (!outcome.ok) {
+                return Result(false, steps, outcome.message)
             }
         }
         return Result(
