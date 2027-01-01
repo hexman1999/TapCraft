@@ -63,6 +63,16 @@ object MifareClassicReader {
     fun isSectorTrailer(sector: Int, blockInSector: Int, is4k: Boolean): Boolean =
         blockInSector == blocksInSector(sector, is4k) - 1
 
+    /**
+     * The block number of a sector's trailer.
+     *
+     * A 4K card is not a uniform grid: sectors 0-31 hold four blocks each, blocks 0-127, and
+     * sectors 32-39 hold sixteen each, blocks 128-255. Multiplying a sector number by its own block
+     * count is right only for the first 32 sectors, so the sixteen-block sectors are offset here.
+     */
+    fun trailerBlockOf(sector: Int, is4k: Boolean): Int =
+        if (is4k && sector >= 32) 128 + (sector - 32) * 16 + 15 else sector * 4 + 3
+
     fun readCard(tag: Tag, keys: List<String> = DEFAULT_KEYS): MifareCard? {
         val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
         val classic = MifareClassic.get(tag) ?: return null

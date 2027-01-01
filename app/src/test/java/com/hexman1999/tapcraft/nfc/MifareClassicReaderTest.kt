@@ -57,4 +57,19 @@ class MifareClassicReaderTest {
         assertTrue(reason.contains("NXP"))
         assertTrue(reason.contains("NfcA"))
     }
+
+    @Test
+    fun `a trailer block is the last block of its sector`() {
+        assertEquals(3, MifareClassicReader.trailerBlockOf(0, is4k = false))
+        assertEquals(63, MifareClassicReader.trailerBlockOf(15, is4k = false))
+        assertEquals(255, MifareClassicReader.trailerBlockOf(63, is4k = false))
+    }
+
+    @Test
+    fun `a 4K card puts the sixteen block sectors after block 127`() {
+        assertEquals(127, MifareClassicReader.trailerBlockOf(31, is4k = true))
+        assertEquals(143, MifareClassicReader.trailerBlockOf(32, is4k = true))
+        assertEquals(159, MifareClassicReader.trailerBlockOf(33, is4k = true))
+        assertEquals(255, MifareClassicReader.trailerBlockOf(39, is4k = true))
+    }
 }

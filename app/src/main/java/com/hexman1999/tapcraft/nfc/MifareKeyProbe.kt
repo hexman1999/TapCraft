@@ -158,7 +158,7 @@ object MifareKeyProbe {
                 if (ok) {
                     val note = if (type == "Key A") {
                         MifareTrailer.keyBAuthenticationNote(
-                            runCatching { card.readBlock(sector * MifareClassicReader.blocksInSector(sector, card.size == 4096) + 3) }.getOrNull()
+                            runCatching { card.readBlock(MifareClassicReader.trailerBlockOf(sector, card.size == 4096)) }.getOrNull()
                         )
                     } else null
                     return Result(
