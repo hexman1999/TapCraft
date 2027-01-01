@@ -25,6 +25,12 @@ object MifareTrailer {
         val trailer: BlockPermission,
         /** False when the stored bits contradict their own complements: the card refuses such a trailer. */
         val consistent: Boolean,
+        /** The C1/C2/C3 triple of the trailer block, which decides who may rewrite it. */
+        val trailerBits: Int,
+        /** True when the trailer bits themselves make Key B unreadable, so Key B can authenticate. */
+        val keyBCanAuthenticate: Boolean,
+        /** "A", "B" or null when nobody may write this trailer any more. */
+        val trailerWriteKey: String?,
         val text: String
     )
 
@@ -88,6 +94,16 @@ object MifareTrailer {
             }
             append("Trailer: C1${trailer.c1} C2${trailer.c2} C3${trailer.c3} · ${trailer.read}, ${trailer.write}.")
         }
+        // MF1S50 Table 7: for trailer bits 000, 010 and 001 Key B may be read, and a readable Key B
+        // cannot authenticate. Every other combination hides it, so it can.
+        val keyBCanAuthenticate = trailerBits !in setOf(0b000, 0b010, 0b001)
+        // Table 7 also says who may rewrite the trailer: Key A for 000 and 001, Key B for 011, 100
+        // and 101, and nobody for 010, 110 and 111.
+        val trailerWriteKey = when (trailerBits) {
+            0b000, 0b001 -> "A"
+            0b011, 0b100, 0b101 -> "B"
+            else -> null
+        }
         return Decoded(
             keyAHex = hex(block.copyOfRange(0, 6)),
             keyBHex = hex(keyB),
@@ -96,6 +112,9 @@ object MifareTrailer {
             dataBlocks = blocks,
             trailer = trailer,
             consistent = consistent,
+            trailerBits = trailerBits,
+            keyBCanAuthenticate = keyBCanAuthenticate,
+            trailerWriteKey = trailerWriteKey,
             text = text
         )
     }

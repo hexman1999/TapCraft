@@ -124,4 +124,48 @@ class MifareTrailerTest {
         assertEquals(null, MifareTrailer.keyBAuthenticationNote(bytes("00000000000078778840000000000000")))
         assertEquals(null, MifareTrailer.keyBAuthenticationNote(null))
     }
+
+    @Test
+    fun `the card's own trailer 78 77 88 decodes to read with either key and write with B`() {
+        val d = MifareTrailer.decode(bytes("00000000000078778840000000000000"))!!
+        assertTrue(d.consistent)
+        // Blocks 0 to 2: C1=1 C2=0 C3=0, which is "read A or B, write B".
+        d.dataBlocks.forEach { b ->
+            assertEquals(1, b.c1)
+            assertEquals(0, b.c2)
+            assertEquals(0, b.c3)
+            assertEquals("read A or B", b.read)
+            assertEquals("write B", b.write)
+        }
+        // Trailer: C1=0 C2=1 C3=1.
+        assertEquals(0, d.trailer.c1)
+        assertEquals(1, d.trailer.c2)
+        assertEquals(1, d.trailer.c3)
+        assertEquals(0b011, d.trailerBits)
+    }
+
+    @Test
+    fun `trailer bits 011 let Key B authenticate and require it to rewrite the trailer`() {
+        val d = MifareTrailer.decode(bytes("00000000000078778840000000000000"))!!
+        assertTrue(d.keyBCanAuthenticate)
+        assertEquals("B", d.trailerWriteKey)
+    }
+
+    @Test
+    fun `the transport trailer lets Key B be read, so it cannot authenticate there`() {
+        val d = MifareTrailer.decode(bytes("000000000000FF078069FFFFFFFFFFFF"))!!
+        assertFalse(d.keyBCanAuthenticate)
+        assertEquals("A", d.trailerWriteKey)
+    }
+
+    @Test
+    fun `a trailer nobody may write reports no write key`() {
+        // Trailer bits 110: C1 and C2 set on the trailer block only.
+        val access = MifareWriteProtect.accessBytes(c1 = 0x8, c2 = 0x8, c3 = 0x0)
+        val block = ByteArray(6) + access + byteArrayOf(0x00) + ByteArray(6) { 0xFF.toByte() }
+        val d = MifareTrailer.decode(block)!!
+        assertTrue(d.consistent)
+        assertEquals(0b110, d.trailerBits)
+        assertEquals(null, d.trailerWriteKey)
+    }
 }
