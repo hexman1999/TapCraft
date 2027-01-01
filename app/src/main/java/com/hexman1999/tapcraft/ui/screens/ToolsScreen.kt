@@ -104,6 +104,9 @@ fun ToolsScreen(
     onExportProfiles: () -> Unit,
     mifareRepair: MifareRepair.Report?,
     mifareRepairResults: List<MifareRepair.SectorResult>,
+    ntagDiagnosis: String?,
+    onReadTagProtection: () -> Unit,
+    onClearTagProtection: () -> Unit,
     onStartMifareDiagnostic: () -> Unit,
     onRepairMifareSector: (Int) -> Unit,
     onClearMifareRepair: () -> Unit,
@@ -396,6 +399,37 @@ fun ToolsScreen(
                             TextButton(onClick = onClearMifareCard) { Text(stringResource(R.string.clear)) }
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            SectionHeader(
+                title = "Tag protection",
+                subtitle = "Read GET_VERSION and the configuration pages of an NTAG21x, without changing them"
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = onReadTagProtection,
+                    modifier = Modifier.testTag("read_tag_protection_button")
+                ) { Text(stringResource(R.string.read_tag_protection)) }
+                if (ntagDiagnosis != null) {
+                    TextButton(onClick = onClearTagProtection) { Text(stringResource(R.string.clear)) }
+                }
+            }
+        }
+        ntagDiagnosis?.let { text ->
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
         }

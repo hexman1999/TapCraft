@@ -229,6 +229,7 @@ private fun TapCraftAppRoot(
     val mifareUnavailable by viewModel.mifareUnavailable.collectAsStateWithLifecycle()
     val mifareRepair by viewModel.mifareRepair.collectAsStateWithLifecycle()
     val mifareRepairResults by viewModel.mifareRepairResults.collectAsStateWithLifecycle()
+    val ntagDiagnosis by viewModel.ntagDiagnosis.collectAsStateWithLifecycle()
     val emulationActive by viewModel.emulationActive.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -527,6 +528,9 @@ private fun TapCraftAppRoot(
                                 onRunProfile = { viewModel.runProfileTasks(it) },
                                 mifareRepair = mifareRepair,
                                 mifareRepairResults = mifareRepairResults,
+                                ntagDiagnosis = ntagDiagnosis,
+                                onReadTagProtection = { viewModel.readTagProtection() },
+                                onClearTagProtection = { viewModel.clearTagProtection() },
                                 onStartMifareDiagnostic = { viewModel.startMifareDiagnostic() },
                                 onRepairMifareSector = { viewModel.repairMifareSector(it) },
                                 onClearMifareRepair = { viewModel.clearMifareRepair() },

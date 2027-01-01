@@ -220,6 +220,7 @@ enum class NfcSessionMode {
     MEMORY_DUMP,
     MIFARE_READ,
     MIFARE_REPAIR,
+    NTAG_INFO,
     RAW_COMMAND
 }
 

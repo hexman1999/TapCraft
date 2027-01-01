@@ -131,6 +131,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private var pendingRepairSector: Int? = null
 
+    private val _ntagDiagnosis = MutableStateFlow<String?>(null)
+    val ntagDiagnosis: StateFlow<String?> = _ntagDiagnosis.asStateFlow()
+
     val mifareUnavailable: StateFlow<String?> = _mifareUnavailable.asStateFlow()
 
     private val _rawCommandLogs = MutableStateFlow<List<RawCommandLog>>(emptyList())
@@ -199,6 +202,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.SET_PASSWORD -> "Set Password" to "Tap an NTAG213/215/216 tag to lock writes"
             NfcSessionMode.MEMORY_DUMP -> "Memory Dump" to "Tap an NTAG213/215/216 or Ultralight tag to read every page"
             NfcSessionMode.MIFARE_READ -> "MIFARE Classic" to "Tap a MIFARE Classic card to open its sectors"
+            NfcSessionMode.NTAG_INFO -> "Tag protection" to "Tap an NTAG21x tag to read its password protection state"
             NfcSessionMode.MIFARE_REPAIR ->
                 if (pendingRepairSector == null) "Card check" to "Tap the MIFARE Classic card to test every sector"
                 else "Card repair" to "Tap the same card again to restore sector $pendingRepairSector"
@@ -378,7 +382,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         else NfcOperationResult.Error(result.message)
                     )
                 }
-                NfcSessionMode.MIFARE_REPAIR -> {
+                NfcSessionMode.NTAG_INFO -> "Tag protection" to "Tap an NTAG21x tag to read its password protection state"
+            NfcSessionMode.MIFARE_REPAIR -> {
                     val classic = MifareClassic.get(tag)
                     if (classic == null) {
                         _mifareUnavailable.value = MifareClassicReader.unsupportedReason()
@@ -536,6 +541,16 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun clearMemoryDump() {
         _memoryDump.value = null
+    }
+
+    /** Reads what a tag says about its own password protection, without changing anything. */
+    fun readTagProtection() {
+        _ntagDiagnosis.value = null
+        startSession(NfcSessionMode.NTAG_INFO)
+    }
+
+    fun clearTagProtection() {
+        _ntagDiagnosis.value = null
     }
 
     /** Arms a read-only key test on the next MIFARE Classic tap. */
