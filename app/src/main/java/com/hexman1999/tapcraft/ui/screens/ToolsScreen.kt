@@ -71,6 +71,7 @@ import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
+import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
@@ -101,6 +102,11 @@ fun ToolsScreen(
     onDeleteProfile: (Long) -> Unit,
     onRunProfile: (SavedProfileEntity) -> Unit,
     onExportProfiles: () -> Unit,
+    mifareRepair: MifareRepair.Report?,
+    mifareRepairResults: List<MifareRepair.SectorResult>,
+    onStartMifareDiagnostic: () -> Unit,
+    onRepairMifareSector: (Int) -> Unit,
+    onClearMifareRepair: () -> Unit,
     onImportProfiles: () -> Unit,
     onClearRawLogs: () -> Unit,
     onSetThemeMode: (String) -> Unit,
@@ -389,6 +395,76 @@ fun ToolsScreen(
                             FilledTonalButton(onClick = onShareMifareCard) { Text(stringResource(R.string.share)) }
                             TextButton(onClick = onClearMifareCard) { Text(stringResource(R.string.clear)) }
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader(
+                title = "Card check & repair",
+                subtitle = "Test each sector of a MIFARE Classic with the default keys, then restore the ones that open"
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = onStartMifareDiagnostic,
+                    modifier = Modifier.testTag("mifare_diagnose_button")
+                ) { Text(stringResource(R.string.test_card_sectors)) }
+                if (mifareRepair != null) {
+                    TextButton(onClick = onClearMifareRepair) { Text(stringResource(R.string.clear)) }
+                }
+            }
+        }
+        if (mifareRepair != null) {
+            item {
+                Text(
+                    text = stringResource(
+                        R.string.card_sector_summary,
+                        mifareRepair.sectors.count { it.writable },
+                        mifareRepair.sectors.size
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            items(mifareRepair.sectors, key = { "sector-${it.sector}" }) { sector ->
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.sector_number, sector.sector),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(sector.verdict, style = MaterialTheme.typography.bodySmall)
+                            sector.trailer?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                            }
+                        }
+                        if (sector.writable) {
+                            TextButton(
+                                onClick = { onRepairMifareSector(sector.sector) },
+                                modifier = Modifier.testTag("repair_sector_${sector.sector}")
+                            ) { Text(stringResource(R.string.repair_sector)) }
+                        }
+                    }
+                }
+            }
+        }
+        if (mifareRepairResults.isNotEmpty()) {
+            item {
+                Column {
+                    Text(
+                        stringResource(R.string.repair_results),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    mifareRepairResults.forEach { result ->
+                        Text(result.message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

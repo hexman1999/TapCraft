@@ -1,0 +1,131 @@
+package com.hexman1999.tapcraft.nfc
+
+import android.nfc.tech.MifareClassic
+
+/**
+ * Per-sector key test and trailer repair for a MIFARE Classic.
+ *
+ * A MIFARE Classic is only unusable when a sector trailer holds a key or access bits nothing opens.
+ * Every sector is therefore judged on its own: the ones a default key still opens can be put back
+ * to the factory trailer, and the rest are reported as unrecoverable instead of guessed at.
+ */
+object MifareRepair {
+
+    private const val FACTORY_TRAILER_HEX = "FFFFFFFFFFFF078069FFFFFFFFFFFF"
+
+    /** The factory trailer: Key A FF.., access bits FF 07 80 69, Key B FF.. */
+    val FACTORY_TRAILER: ByteArray = MifareClassicReader.parseKey(FACTORY_TRAILER_HEX.substring(0, 12))
+        .let { keyA ->
+            keyA!! + byteArrayOf(0xFF.toByte(), 0x07, 0x80.toByte(), 0x69) + keyA
+        }
+
+    data class SectorState(
+        val sector: Int,
+        val openedWith: String?,
+        val readable: Boolean,
+        val writable: Boolean,
+        val trailer: String?,
+        val verdict: String
+    )
+
+    data class Report(
+        val sectors: List<SectorState>,
+        val text: String
+    )
+
+    data class SectorResult(
+        val sector: Int,
+        val repaired: Boolean,
+        val message: String
+    )
+
+    /** Which default key opens the sector, if any, and what its trailer looks like. */
+    fun inspectSector(card: MifareClassic, sector: Int): SectorState {
+        var opened: String? = null
+        var readable = false
+        var trailer: String? = null
+        for (hex in MifareClassicReader.DEFAULT_KEYS) {
+            val key = MifareClassicReader.parseKey(hex) ?: continue
+            val okA = runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
+            if (okA) {
+                opened = "Key A $hex"
+                readable = true
+            } else {
+                val okB = runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)
+                if (okB) {
+                    opened = "Key B $hex"
+                    readable = true
+                }
+            }
+            if (opened != null) break
+        }
+        if (readable) {
+            trailer = runCatching {
+                val blocks = MifareClassicReader.blocksInSector(sector, card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096)
+                MifareClassicReader.formatBlock(card.readBlock(sector * blocks + blocks - 1))
+            }.getOrNull()
+        }
+        val verdict = when {
+            opened == null -> "Unrecoverable: no default key opens this sector."
+            trailer == null -> "Opens with $opened but the trailer could not be read."
+            trailer.replace(" ", "").equals(FACTORY_TRAILER_HEX, ignoreCase = true) -> "Already factory default."
+            else -> "Opens with $opened; the trailer can be put back to factory defaults."
+        }
+        return SectorState(
+            sector = sector,
+            openedWith = opened,
+            readable = readable,
+            writable = opened != null,
+            trailer = trailer,
+            verdict = verdict
+        )
+    }
+
+    /** Reads every sector without changing anything. */
+    fun diagnose(card: MifareClassic): Report {
+        val count = runCatching { card.sectorCount }.getOrDefault(0)
+        val states = (0 until count).map { inspectSector(card, it) }
+        val open = states.count { it.writable }
+        val locked = states.count { !it.writable }
+        val text = buildString {
+            append("$count sector(s): $open open with a default key, $locked unrecoverable. ")
+            states.forEach { append("Sector ${it.sector}: ${it.verdict} ") }
+        }.trim()
+        return Report(states, text)
+    }
+
+    /**
+     * Puts one sector trailer back to the factory defaults and proves it by reading the block back.
+     * Refuses to touch a sector no default key opens: a blind write there cannot work anyway.
+     */
+    fun repairSector(card: MifareClassic, sector: Int): SectorResult {
+        val state = inspectSector(card, sector)
+        if (state.openedWith == null) {
+            return SectorResult(sector, false, "Sector $sector: no default key opens it, so it was not touched.")
+        }
+        val blocks = MifareClassicReader.blocksInSector(
+            sector,
+            card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+        )
+        val trailerBlock = sector * blocks + blocks - 1
+        return try {
+            card.writeBlock(trailerBlock, FACTORY_TRAILER)
+            // Writing the trailer replaces the keys, so the read-back needs the new key.
+            val reopened = card.authenticateSectorWithKeyA(sector, MifareClassicReader.parseKey("FFFFFFFFFFFF"))
+            val readBack = if (reopened) MifareClassicReader.formatBlock(card.readBlock(trailerBlock)) else null
+            if (readBack != null && readBack.replace(" ", "").equals(FACTORY_TRAILER_HEX, ignoreCase = true)) {
+                SectorResult(sector, true, "Sector $sector: trailer restored to factory defaults and read back.")
+            } else {
+                SectorResult(sector, false, "Sector $sector: the write went out but the trailer did not read back as factory.")
+            }
+        } catch (e: Exception) {
+            SectorResult(sector, false, "Sector $sector: the card refused the write (${e.message ?: "no answer"}).")
+        }
+    }
+
+    /** Repairs every sector a default key opens, and reports the ones it left alone. */
+    fun repairAll(card: MifareClassic): List<SectorResult> {
+        val count = runCatching { card.sectorCount }.getOrDefault(0)
+        return (0 until count).map { repairSector(card, it) }
+    }
+}

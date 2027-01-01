@@ -7,6 +7,7 @@ import android.media.ToneGenerator
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.nfc.tech.MifareClassic
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -34,6 +35,7 @@ import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
 import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
+import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -121,6 +123,14 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     val mifareCard: StateFlow<MifareCard?> = _mifareCard.asStateFlow()
 
     private val _mifareUnavailable = MutableStateFlow<String?>(null)
+    private val _mifareRepair = MutableStateFlow<MifareRepair.Report?>(null)
+    val mifareRepair: StateFlow<MifareRepair.Report?> = _mifareRepair.asStateFlow()
+
+    private val _mifareRepairResults = MutableStateFlow<List<MifareRepair.SectorResult>>(emptyList())
+    val mifareRepairResults: StateFlow<List<MifareRepair.SectorResult>> = _mifareRepairResults.asStateFlow()
+
+    private var pendingRepairSector: Int? = null
+
     val mifareUnavailable: StateFlow<String?> = _mifareUnavailable.asStateFlow()
 
     private val _rawCommandLogs = MutableStateFlow<List<RawCommandLog>>(emptyList())
@@ -189,6 +199,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.SET_PASSWORD -> "Set Password" to "Tap an NTAG213/215/216 tag to lock writes"
             NfcSessionMode.MEMORY_DUMP -> "Memory Dump" to "Tap an NTAG213/215/216 or Ultralight tag to read every page"
             NfcSessionMode.MIFARE_READ -> "MIFARE Classic" to "Tap a MIFARE Classic card to open its sectors"
+            NfcSessionMode.MIFARE_REPAIR ->
+                if (pendingRepairSector == null) "Card check" to "Tap the MIFARE Classic card to test every sector"
+                else "Card repair" to "Tap the same card again to restore sector $pendingRepairSector"
             NfcSessionMode.REMOVE_PASSWORD -> "Remove Password" to "Tap your protected NTAG tag to unlock"
             NfcSessionMode.RAW_COMMAND -> "Send Raw Command" to "$pendingRawTech · $pendingRawCommandHex"
             NfcSessionMode.IDLE -> "" to ""
@@ -365,6 +378,46 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         else NfcOperationResult.Error(result.message)
                     )
                 }
+                NfcSessionMode.MIFARE_REPAIR -> {
+                    val classic = MifareClassic.get(tag)
+                    if (classic == null) {
+                        _mifareUnavailable.value = MifareClassicReader.unsupportedReason()
+                        playFeedback(success = false)
+                        _overlayState.value = current.copy(
+                            isSuccess = false,
+                            statusText = "This phone's NFC controller cannot open MIFARE Classic sectors"
+                        )
+                    } else {
+                        val sector = pendingRepairSector
+                        try {
+                            classic.connect()
+                            if (sector == null) {
+                                val report = MifareRepair.diagnose(classic)
+                                _mifareRepair.value = report
+                                _overlayState.value = current.copy(
+                                    isSuccess = true,
+                                    statusText = "${report.sectors.count { it.writable }} of ${report.sectors.size} sectors open with a default key"
+                                )
+                            } else {
+                                val result = MifareRepair.repairSector(classic, sector)
+                                _mifareRepairResults.value = _mifareRepairResults.value + result
+                                _mifareRepair.value = MifareRepair.diagnose(classic)
+                                _overlayState.value = current.copy(isSuccess = result.repaired, statusText = result.message)
+                            }
+                            playFeedback(success = true)
+                        } catch (e: Exception) {
+                            playFeedback(success = false)
+                            _overlayState.value = current.copy(
+                                isSuccess = false,
+                                statusText = "The card stopped answering: ${e.message ?: "no response"}"
+                            )
+                        } finally {
+                            runCatching { classic.close() }
+                        }
+                        pendingRepairSector = null
+                        _overlayState.value = _overlayState.value.copy(mode = NfcSessionMode.IDLE)
+                    }
+                }
                 NfcSessionMode.MIFARE_READ -> {
                     val card = MifareClassicReader.readCard(tag)
                     if (card == null) {
@@ -483,6 +536,23 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun clearMemoryDump() {
         _memoryDump.value = null
+    }
+
+    /** Arms a read-only key test on the next MIFARE Classic tap. */
+    fun startMifareDiagnostic() {
+        pendingRepairSector = null
+        startSession(NfcSessionMode.MIFARE_REPAIR)
+    }
+
+    /** Arms a trailer repair for one sector; the card has to be tapped again to write. */
+    fun repairMifareSector(sector: Int) {
+        pendingRepairSector = sector
+        startSession(NfcSessionMode.MIFARE_REPAIR)
+    }
+
+    fun clearMifareRepair() {
+        _mifareRepair.value = null
+        _mifareRepairResults.value = emptyList()
     }
 
     fun dismissPendingTaskStack() {

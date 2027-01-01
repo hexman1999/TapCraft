@@ -227,6 +227,8 @@ private fun TapCraftAppRoot(
     val memoryDump by viewModel.memoryDump.collectAsStateWithLifecycle()
     val mifareCard by viewModel.mifareCard.collectAsStateWithLifecycle()
     val mifareUnavailable by viewModel.mifareUnavailable.collectAsStateWithLifecycle()
+    val mifareRepair by viewModel.mifareRepair.collectAsStateWithLifecycle()
+    val mifareRepairResults by viewModel.mifareRepairResults.collectAsStateWithLifecycle()
     val emulationActive by viewModel.emulationActive.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -523,6 +525,11 @@ private fun TapCraftAppRoot(
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
                                 onRunProfile = { viewModel.runProfileTasks(it) },
+                                mifareRepair = mifareRepair,
+                                mifareRepairResults = mifareRepairResults,
+                                onStartMifareDiagnostic = { viewModel.startMifareDiagnostic() },
+                                onRepairMifareSector = { viewModel.repairMifareSector(it) },
+                                onClearMifareRepair = { viewModel.clearMifareRepair() },
                                 onExportProfiles = { exportProfilesLauncher.launch("tapcraft-profiles.json") },
                                 onImportProfiles = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
                                 onClearRawLogs = { viewModel.clearRawLogs() },
