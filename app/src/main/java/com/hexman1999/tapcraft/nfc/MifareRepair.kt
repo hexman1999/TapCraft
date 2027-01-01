@@ -48,7 +48,7 @@ object MifareRepair {
         var trailer: String? = null
         var decoded: MifareTrailer.Decoded? = null
         var trailerBytes: ByteArray? = null
-        for (hex in MifareClassicReader.DEFAULT_KEYS) {
+        for (hex in MifareClassicReader.DEFAULT_KEYS + MifareClassicReader.LEFTOVER_KEYS) {
             val key = MifareClassicReader.parseKey(hex) ?: continue
             val okA = runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
             if (okA) {
@@ -117,6 +117,9 @@ object MifareRepair {
         )
         val trailerBlock = sector * blocks + blocks - 1
         val factoryKey = MifareClassicReader.parseKey("FFFFFFFFFFFF")!!
+        // An all-zero key is not a default, but it is a real state: some tools leave it behind, and
+        // a sector it opens can still be restored.
+        val zeroKey = ByteArray(6)
         // The write goes through the retrying writer: a card that slips in the field gets another
         // try, and nothing counts as written until the block reads back.
         val outcome = MifareWriter.writeVerified(
@@ -128,6 +131,8 @@ object MifareRepair {
             authenticate = {
                 runCatching { card.authenticateSectorWithKeyA(sector, factoryKey) }.getOrDefault(false) ||
                     runCatching { card.authenticateSectorWithKeyB(sector, factoryKey) }.getOrDefault(false) ||
+                    runCatching { card.authenticateSectorWithKeyA(sector, zeroKey) }.getOrDefault(false) ||
+                    runCatching { card.authenticateSectorWithKeyB(sector, zeroKey) }.getOrDefault(false) ||
                     state.openedWith!!.let { opened ->
                         val hex = opened.substringAfterLast(' ')
                         val key = MifareClassicReader.parseKey(hex)

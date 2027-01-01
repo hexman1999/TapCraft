@@ -20,6 +20,13 @@ object MifareClassicReader {
     /** Keys tried on every sector: NXP default, MIFARE application directory, NFC Forum. */
     val DEFAULT_KEYS = listOf("FFFFFFFFFFFF", "A0A1A2A3A4A5", "D3F7D3F7D3F7")
 
+    /**
+     * Keys that are not defaults but are common leftovers: an all-zero key is what some tools write
+     * when a password field is left empty. Reported separately so the screen never calls one of
+     * these a factory key.
+     */
+    val LEFTOVER_KEYS = listOf("000000000000")
+
     /** Parses a 6-byte key from hex. Returns null when the text is not a 6-byte key. */
     fun parseKey(hex: String): ByteArray? {
         val clean = hex.replace(":", "").replace(" ", "").replace("-", "")
