@@ -641,21 +641,30 @@ object NdefCodec {
         return arr.toString()
     }
 
+    /**
+     * Parses a task stack. Entries whose type this build does not know are dropped rather than
+     * coerced into a default task: a payload from a tag must never be able to pick a task type
+     * by being wrong about it.
+     */
     fun parseTasksFromJson(json: String): List<AutomationTask> {
         if (json.isBlank()) return emptyList()
         return try {
             val arr = JSONArray(json)
-            List(arr.length()) { i ->
-                val o = arr.getJSONObject(i)
-                val type = runCatching { TaskType.valueOf(o.optString("type", "SHOW_ALERT")) }.getOrDefault(TaskType.SHOW_ALERT)
-                AutomationTask(
-                    id = o.optString("id"),
-                    type = type,
-                    param1 = o.optString("param1"),
-                    param2 = o.optString("param2"),
-                    enabled = o.optBoolean("enabled", true),
-                    orderIndex = o.optInt("orderIndex", i)
-                )
+            buildList {
+                for (i in 0 until minOf(arr.length(), TaskPayloadValidator.MAX_TASKS)) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val type = runCatching { TaskType.valueOf(o.optString("type")) }.getOrNull() ?: continue
+                    add(
+                        AutomationTask(
+                            id = o.optString("id"),
+                            type = type,
+                            param1 = o.optString("param1"),
+                            param2 = o.optString("param2"),
+                            enabled = o.optBoolean("enabled", true),
+                            orderIndex = o.optInt("orderIndex", i)
+                        )
+                    )
+                }
             }
         } catch (_: Exception) {
             emptyList()

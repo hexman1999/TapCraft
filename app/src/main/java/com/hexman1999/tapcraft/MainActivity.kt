@@ -18,12 +18,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
@@ -34,6 +40,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -207,6 +215,7 @@ private fun TapCraftAppRoot(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val overlayState by viewModel.overlayState.collectAsStateWithLifecycle()
     val rawLogs by viewModel.rawCommandLogs.collectAsStateWithLifecycle()
+    val pendingTasks by viewModel.pendingTaskStack.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -438,6 +447,58 @@ private fun TapCraftAppRoot(
         onDismiss = { viewModel.dismissSession() },
         onOpenSettings = onOpenNfcSettings
     )
+
+    // A task stack that came from a scanned tag never runs on its own: the user sees what it
+    // would do and decides.
+    pendingTasks?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPendingTaskStack() },
+            title = { Text("Run the tasks from this tag?") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "This tag carries an automation stack. Nothing has run yet.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    pending.tasks.forEachIndexed { index, task ->
+                        Text(
+                            "${index + 1}. ${task.type.title} · ${task.summary()}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (pending.rejected.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "${pending.rejected.size} task(s) were rejected:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        pending.rejected.forEach { reason ->
+                            Text(
+                                reason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.runPendingTaskStack() },
+                    modifier = Modifier.testTag("run_tag_tasks_button")
+                ) { Text("Run once") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissPendingTaskStack() }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 private fun copyToClipboard(context: Context, text: String) {

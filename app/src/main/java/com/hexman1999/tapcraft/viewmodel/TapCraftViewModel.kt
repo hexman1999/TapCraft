@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hexman1999.tapcraft.TapCraftApplication
 import com.hexman1999.tapcraft.data.codec.NdefCodec
+import com.hexman1999.tapcraft.data.codec.TaskPayloadValidator
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.AutomationTask
 import com.hexman1999.tapcraft.data.model.NfcHardwareStatus
@@ -35,6 +36,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** A validated task stack from outside the app, waiting for the user to approve it. */
+data class PendingTaskStack(
+    val tasks: List<AutomationTask>,
+    val rejected: List<String> = emptyList()
+)
 
 data class NfcOverlayState(
     val mode: NfcSessionMode = NfcSessionMode.IDLE,
@@ -84,6 +91,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _automationTasks = MutableStateFlow<List<AutomationTask>>(emptyList())
     val automationTasks: StateFlow<List<AutomationTask>> = _automationTasks.asStateFlow()
+
+    private val _pendingTaskStack = MutableStateFlow<PendingTaskStack?>(null)
+    val pendingTaskStack: StateFlow<PendingTaskStack?> = _pendingTaskStack.asStateFlow()
 
     private val _taskExecutionLogs = MutableStateFlow<List<String>>(emptyList())
     val taskExecutionLogs: StateFlow<List<String>> = _taskExecutionLogs.asStateFlow()
@@ -272,11 +282,41 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * A task stack that arrived from outside the app (a scanned tag, or a payload the read
+     * screen handed over). It is parsed and validated, then held for the user to look at:
+     * nothing in it runs, and it does not replace the stack the user built here, until they
+     * say so.
+     */
     fun handleIncomingTaskJson(json: String) {
         val parsed = NdefCodec.parseTasksFromJson(json)
-        if (parsed.isNotEmpty()) {
-            _automationTasks.value = parsed
-            runAutomationTasks(parsed)
+        val result = TaskPayloadValidator.validate(json, parsed)
+        val rejected = result.rejected.map { "Task ${it.index + 1}: ${it.reason}" }
+        if (result.isEmpty) {
+            _pendingTaskStack.value = null
+            viewModelScope.launch {
+                _snackbarEvents.emit(
+                    "This tag's task stack was rejected. " + (rejected.firstOrNull() ?: "It contains no tasks.")
+                )
+            }
+            return
+        }
+        _pendingTaskStack.value = PendingTaskStack(result.accepted, rejected)
+    }
+
+    fun dismissPendingTaskStack() {
+        _pendingTaskStack.value = null
+    }
+
+    /** Runs a stack the user confirmed, optionally keeping it as the current stack. */
+    fun runPendingTaskStack(keepAsCurrentStack: Boolean = false) {
+        val pending = _pendingTaskStack.value ?: return
+        _pendingTaskStack.value = null
+        if (keepAsCurrentStack) _automationTasks.value = pending.tasks
+        viewModelScope.launch {
+            val logs = taskExecutor.executeStack(pending.tasks)
+            _taskExecutionLogs.value = logs
+            _snackbarEvents.emit("Executed ${pending.tasks.count { it.enabled }} task(s) from a tag")
         }
     }
 
