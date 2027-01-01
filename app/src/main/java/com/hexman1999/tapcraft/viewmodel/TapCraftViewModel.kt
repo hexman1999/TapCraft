@@ -155,6 +155,12 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     private val _mifareUnavailable = MutableStateFlow<String?>(null)
     private var mifareReportHeader: MifareReport.Header? = null
 
+    /**
+     * What the last password probe tried, as report lines. Kept so the card report answers "which
+     * shapes were tried and what came back" instead of only "nothing opened it".
+     */
+    private var probeTraceLines: List<String> = emptyList()
+
     private val _mifareRepair = MutableStateFlow<MifareRepair.Report?>(null)
     val mifareRepair: StateFlow<MifareRepair.Report?> = _mifareRepair.asStateFlow()
 
@@ -324,12 +330,15 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                             val probe = MifareKeyProbe.probe(classic, sector, password)
                             _mifareRepairResults.value = _mifareRepairResults.value +
                                 MifareRepair.SectorResult(sector, probe.opened != null, probe.message)
+                            probeTraceLines = MifareKeyProbe.reportSection(probe)
                             val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
                             probe.opened?.let { opened ->
                                 _mifareKeyEncoding.value = opened.label
                                 viewModelScope.launch { prefsRepo.rememberMifareKeyEncoding(uid, opened.label) }
                             }
-                            _mifareRepair.value = MifareRepair.diagnose(classic)
+                            // No sector re-diagnosis here: the probe has just put the card through
+                            // up to MAX_ATTEMPTS authentications, and a fresh sweep would hammer it
+                            // again for a report that has not changed. Nothing was written.
                             playFeedback(success = probe.opened != null)
                             _overlayState.value = current.copy(
                                 isSuccess = probe.opened != null,
@@ -559,6 +568,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                                 )
                                 val report = MifareRepair.diagnose(classic)
                                 _mifareRepair.value = report
+                                probeTraceLines = emptyList()
                                 _overlayState.value = current.copy(
                                     isSuccess = true,
                                     statusText = "${report.sectors.count { it.writable }} of ${report.sectors.size} sectors open with a default key"
@@ -828,12 +838,13 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     fun mifareReportText(): String? {
         val report = _mifareRepair.value ?: return null
         val header = mifareReportHeader ?: return null
-        return MifareReport.build(header, report.sectors)
+        return MifareReport.build(header, report.sectors, probeTraceLines)
     }
 
     fun clearMifareRepair() {
         _mifareRepair.value = null
         _mifareRepairResults.value = emptyList()
+        probeTraceLines = emptyList()
     }
 
     fun dismissPendingTaskStack() {

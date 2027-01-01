@@ -69,4 +69,16 @@ class MifareReportTest {
         assertTrue(report.contains("Trailer (16 bytes): unreadable"))
         assertTrue(report.contains("Unrecoverable"))
     }
+
+    @Test
+    fun `the probe lines are appended to the card report`() {
+        val report = MifareReport.build(
+            header,
+            emptyList(),
+            listOf("Probe of sector 5 with a typed password (read-only, 4 tries):", "  \"digits as BCD\" (123400000000): Key A refused")
+        )
+        assertTrue(report.contains("Probe of sector 5"))
+        assertTrue(report.contains("digits as BCD"))
+        assertTrue(report.trimEnd().lines().last().contains("Key A refused"))
+    }
 }

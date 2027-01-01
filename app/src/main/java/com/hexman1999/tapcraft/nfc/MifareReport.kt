@@ -18,7 +18,11 @@ object MifareReport {
         val ndefState: String
     )
 
-    fun build(header: Header, sectors: List<MifareRepair.SectorState>): String = buildString {
+    fun build(
+        header: Header,
+        sectors: List<MifareRepair.SectorState>,
+        probeLines: List<String> = emptyList()
+    ): String = buildString {
         appendLine("TapCraft card report")
         appendLine("UID: ${header.uid}")
         appendLine("ATQA: ${header.atqa}   SAK: ${header.sak}")
@@ -53,6 +57,9 @@ object MifareReport {
             }
             appendLine("  Verdict: ${sector.verdict}")
             appendLine()
+        }
+        if (probeLines.isNotEmpty()) {
+            probeLines.forEach { appendLine(it) }
         }
     }.trimEnd() + "\n"
 }

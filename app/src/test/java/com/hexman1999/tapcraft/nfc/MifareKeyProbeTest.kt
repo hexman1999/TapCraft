@@ -68,4 +68,54 @@ class MifareKeyProbeTest {
     fun `a long password is truncated rather than refused`() {
         MifareKeyProbe.candidates("averylongpassword").forEach { assertEquals(6, it.key.size) }
     }
+
+    @Test
+    fun `each candidate becomes one report line with both key types`() {
+        val trace = listOf(
+            MifareKeyProbe.Trace("Key A", "characters, padded with 00", "313233340000", MifareKeyProbe.Outcome.REFUSED),
+            MifareKeyProbe.Trace("Key B", "characters, padded with 00", "313233340000", MifareKeyProbe.Outcome.REFUSED),
+            MifareKeyProbe.Trace("Key A", "digits as BCD", "123400000000", MifareKeyProbe.Outcome.REFUSED),
+            MifareKeyProbe.Trace("Key B", "digits as BCD", "123400000000", MifareKeyProbe.Outcome.OPENED)
+        )
+        val lines = MifareKeyProbe.traceLines(trace)
+        assertEquals(2, lines.size)
+        assertTrue(lines[0].contains("characters, padded with 00"))
+        assertTrue(lines[0].contains("313233340000"))
+        assertTrue(lines[0].contains("Key A refused"))
+        assertTrue(lines[0].contains("Key B refused"))
+        assertTrue(lines[1].contains("Key B OPENED the sector"))
+    }
+
+    @Test
+    fun `a try the card could not answer is reported as not tried`() {
+        val trace = listOf(
+            MifareKeyProbe.Trace("Key A", "digits as BCD", "123400000000", MifareKeyProbe.Outcome.NOT_TRIED)
+        )
+        val line = MifareKeyProbe.traceLines(trace).single()
+        assertTrue(line.contains("not tried"))
+        assertTrue(line.contains("card stopped answering"))
+    }
+
+    @Test
+    fun `the report section names the sector and the number of tries`() {
+        val result = MifareKeyProbe.Result(
+            sector = 5,
+            opened = null,
+            attempts = 20,
+            message = "nothing",
+            trace = listOf(
+                MifareKeyProbe.Trace("Key A", "digits as BCD", "123400000000", MifareKeyProbe.Outcome.REFUSED)
+            )
+        )
+        val section = MifareKeyProbe.reportSection(result)
+        assertTrue(section.first().contains("sector 5"))
+        assertTrue(section.first().contains("20 tries"))
+        assertEquals(2, section.size)
+    }
+
+    @Test
+    fun `a probe that never reached the card has no report section`() {
+        val result = MifareKeyProbe.Result(5, null, 0, "Type the password first.")
+        assertTrue(MifareKeyProbe.reportSection(result).isEmpty())
+    }
 }

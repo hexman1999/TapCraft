@@ -113,12 +113,44 @@ object MifareKeyProbe {
 
     data class Attempt(val keyType: String, val label: String, val keyHex: String)
 
+    /** What the card said to one candidate on one key type. */
+    enum class Outcome { OPENED, REFUSED, NOT_TRIED }
+
+    /** One try: which candidate, as which key, and what came back. */
+    data class Trace(val keyType: String, val label: String, val keyHex: String, val outcome: Outcome)
+
     data class Result(
         val sector: Int,
         val opened: Attempt?,
         val attempts: Int,
-        val message: String
+        val message: String,
+        val trace: List<Trace> = emptyList()
     )
+
+    /**
+     * The tries as report lines: one per candidate, with its label, its six bytes and the answer
+     * from each key type. A report that only says "nothing opened it" leaves the reader guessing
+     * which shapes were actually tried, which is the one thing worth knowing here.
+     */
+    fun traceLines(trace: List<Trace>): List<String> =
+        trace.groupBy { it.label to it.keyHex }.map { (candidate, tries) ->
+            val answers = tries.joinToString(", ") { tried ->
+                "${tried.keyType} " + when (tried.outcome) {
+                    Outcome.OPENED -> "OPENED the sector"
+                    Outcome.REFUSED -> "refused"
+                    Outcome.NOT_TRIED -> "not tried, the card stopped answering"
+                }
+            }
+            "  \"${candidate.first}\" (${candidate.second}): $answers"
+        }
+
+    /** The whole probe as report text: a heading, then one line per candidate. */
+    fun reportSection(result: Result): List<String> {
+        if (result.trace.isEmpty()) return emptyList()
+        return listOf(
+            "Probe of sector ${result.sector} with a typed password (read-only, ${result.attempts} tries):"
+        ) + traceLines(result.trace)
+    }
 
     /**
      * Tries each reading once on Key A and once on Key B. Read-only: authenticating does not change
@@ -131,6 +163,7 @@ object MifareKeyProbe {
         }
         var attempts = 0
         var inconclusive = 0
+        val trace = ArrayList<Trace>()
         for (candidate in candidates) {
             for ((type, auth) in listOf(
                 "Key A" to { key: ByteArray -> card.authenticateSectorWithKeyA(sector, key) },
@@ -141,7 +174,8 @@ object MifareKeyProbe {
                         sector,
                         null,
                         attempts,
-                        "Sector $sector: none of the first $attempts tries opened it. Nothing was written, and the card is unchanged."
+                        "Sector $sector: none of the first $attempts tries opened it. Nothing was written, and the card is unchanged.",
+                        trace
                     )
                 }
                 // A refused authentication halts the card, so each try starts from a fresh
@@ -151,10 +185,19 @@ object MifareKeyProbe {
                 // inconclusive, and nothing is authenticated into a card that is not selected.
                 if (!MifareClassicReader.reselect(card) && !MifareClassicReader.reselect(card)) {
                     inconclusive++
+                    trace.add(Trace(type, candidate.label, candidate.keyHex, Outcome.NOT_TRIED))
                     continue
                 }
                 attempts++
                 val ok = runCatching { auth(candidate.key) }.getOrDefault(false)
+                trace.add(
+                    Trace(
+                        type,
+                        candidate.label,
+                        candidate.keyHex,
+                        if (ok) Outcome.OPENED else Outcome.REFUSED
+                    )
+                )
                 if (ok) {
                     val note = if (type == "Key A") {
                         MifareTrailer.keyBAuthenticationNote(
@@ -168,7 +211,8 @@ object MifareKeyProbe {
                         "Sector $sector opened with $type when the password was read as ${candidate.label} " +
                             "(${candidate.keyHex}). That is how this app will treat this password on this card " +
                             "from now on." +
-                            (note?.let { " $it" } ?: "")
+                            (note?.let { " $it" } ?: ""),
+                        trace
                     )
                 }
             }
@@ -179,7 +223,8 @@ object MifareKeyProbe {
                 null,
                 0,
                 "Sector $sector: the card stopped answering before any reading could be tried. " +
-                    "This is not a verdict on the password. Tap the card again to run the check."
+                    "This is not a verdict on the password. Tap the card again to run the check.",
+                trace
             )
         }
         val missed = if (inconclusive == 0) "" else
@@ -191,7 +236,8 @@ object MifareKeyProbe {
             attempts,
             "Sector $sector: none of the $attempts readings opened it with Key A or Key B. Either the " +
                 "password on this card is not this text in any of the shapes this app tries, or the key is " +
-                "Key B and this configuration hides it from being used. Nothing was changed.$missed"
+                "Key B and this configuration hides it from being used. Nothing was changed.$missed",
+            trace
         )
     }
 }
