@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -116,6 +117,14 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     init {
         refreshHardwareStatus()
+        // Restore the drafts from the last session, then keep the database in step with every
+        // edit. drop(1) skips the value that was just loaded, so restoring does not write back.
+        viewModelScope.launch {
+            _writeRecords.value = repository.loadDraftWriteRecords()
+            _automationTasks.value = repository.loadDraftTasks()
+            launch { _writeRecords.drop(1).collect { repository.saveDraftWriteRecords(it) } }
+            launch { _automationTasks.drop(1).collect { repository.saveDraftTasks(it) } }
+        }
     }
 
     fun refreshHardwareStatus() {
