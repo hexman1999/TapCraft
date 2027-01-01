@@ -20,6 +20,17 @@ class NdefApduHandler(
 
     fun currentMessage(): ByteArray = ndefMessage
 
+    /**
+     * Starts a reader session with the message that is current now.
+     *
+     * The service outlives a tap, so the message must be taken from the queue at the start of each
+     * session rather than once when the service happened to be created: otherwise a second tap
+     * serves whatever the queue held the first time.
+     */
+    fun beginSession(message: ByteArray) {
+        ndefMessage = message.copyOf(message.size.coerceAtMost(maxNdefSize))
+    }
+
     fun replaceMessage(message: ByteArray) {
         ndefMessage = message.copyOf(message.size.coerceAtMost(maxNdefSize))
     }

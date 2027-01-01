@@ -9,12 +9,24 @@ import android.os.Bundle
  */
 class NdefHostApduService : HostApduService() {
 
-    private val handler = NdefApduHandler(initialMessage = EmulatedNdef.message ?: ByteArray(0))
+    private val handler = NdefApduHandler()
+
+    /** False between taps: the first APDU of a tap is what starts a session. */
+    private var inSession = false
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray {
+        if (!inSession) {
+            // The service instance survives between taps, so the message is taken from the queue
+            // here and not at construction: that is what makes a second tap serve the current
+            // queue instead of the one from the first tap.
+            handler.beginSession(EmulatedNdef.message ?: ByteArray(0))
+            inSession = true
+        }
         if (commandApdu == null) return byteArrayOf(0x67, 0x00)
         return handler.handle(commandApdu)
     }
 
-    override fun onDeactivated(reason: Int) = Unit
+    override fun onDeactivated(reason: Int) {
+        inSession = false
+    }
 }

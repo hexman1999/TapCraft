@@ -86,4 +86,26 @@ class NdefApduHandlerTest {
         val response = handler().handle(byteArrayOf(0x00))
         assertTrue(response.contentEquals(byteArrayOf(0x67, 0x00)))
     }
+
+    @Test
+    fun `a new session serves the message it was started with`() {
+        val h = handler()
+        h.handle(selectAid())
+        h.handle(selectFile(NdefApduHandler.NDEF_FILE_ID))
+        val replacement = byteArrayOf(0xD1.toByte(), 0x01, 0x03, 0x55, 0x01, 0x41)
+        h.beginSession(replacement)
+        assertArrayEquals(replacement, h.currentMessage())
+        val response = h.handle(readBinary(0, 0x20))
+        // Two-byte length prefix, then the new message.
+        assertEquals(0x00, response[0].toInt())
+        assertEquals(replacement.size, response[1].toInt())
+        assertArrayEquals(replacement, response.copyOfRange(2, 2 + replacement.size))
+    }
+
+    @Test
+    fun `a session started with an empty queue serves an empty ndef file`() {
+        val h = handler()
+        h.beginSession(ByteArray(0))
+        assertEquals(0, h.currentMessage().size)
+    }
 }
