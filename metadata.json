@@ -1,6 +1,0 @@
-{
-  "name": "TapCraft",
-  "description": "Clean-room Material 3 Expressive NFC reader, writer, tag utility toolkit, and task automation app.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
