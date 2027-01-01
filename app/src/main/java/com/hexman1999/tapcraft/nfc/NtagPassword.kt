@@ -95,7 +95,18 @@ object NtagPassword {
                 Result(true, "${chip.name} is now password protected. Pages from 4 up need PWD_AUTH.", chip)
             }
         } catch (e: Exception) {
-            Result(false, "Password setup failed: ${e.message ?: "the tag stopped responding"}")
+            Result(
+                false,
+                NfcErrors.describe(
+                    NfcErrors.Context(
+                        operation = "setting the password",
+                        command = "NTAG page write (0xA2)",
+                        techs = tag.techList.toList(),
+                        chip = "NTAG21x"
+                    ),
+                    e
+                )
+            )
         } finally {
             runCatching { nfcA.close() }
         }
@@ -183,7 +194,18 @@ object NtagPassword {
                 chip
             )
         } catch (e: Exception) {
-            Result(false, "Removing the password failed: ${e.message ?: "the tag stopped responding"}")
+            Result(
+                false,
+                NfcErrors.describe(
+                    NfcErrors.Context(
+                        operation = "removing the password",
+                        command = "NTAG page write (0xA2)",
+                        techs = tag.techList.toList(),
+                        chip = "NTAG21x"
+                    ),
+                    e
+                )
+            )
         } finally {
             runCatching { nfcA.close() }
         }
@@ -240,7 +262,17 @@ object NtagPassword {
             }
             Diagnosis(chip, versionHex, configReadable, dataReadable, state, text)
         } catch (e: Exception) {
-            Diagnosis(null, "", false, false, null, "Could not read the tag: ${e.message ?: "it stopped responding"}")
+            Diagnosis(
+                null, "", false, false, null,
+                NfcErrors.describe(
+                    NfcErrors.Context(
+                        operation = "reading the tag",
+                        command = "GET_VERSION (0x60)",
+                        techs = tag.techList.toList()
+                    ),
+                    e
+                )
+            )
         } finally {
             runCatching { nfcA.close() }
         }
