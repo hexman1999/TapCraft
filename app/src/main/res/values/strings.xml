@@ -207,4 +207,12 @@
     <string name="sector_keys">Key A: %1$s · Key B: %2$s</string>
     <string name="copy_report">Copy report</string>
     <string name="share_report">Share report</string>
+    <string name="protect_writes">Protect writes</string>
+    <string name="remove_protection">Remove protection</string>
+    <string name="protect_writes_explainer">Your key becomes Key B on every NDEF sector, and the access bits then require it for every write, the sector trailer included. Key A stays public, so the card keeps reading and tapping it still opens what is on it. Nothing is written until every sector opens with a key the app already holds, and each sector is read back before the next one is touched.</string>
+    <string name="protect_writes_limit">Keep the key safe: without it the card still reads, but nothing on it can be changed again, because removal needs the same key.</string>
+    <string name="remove_protection_explainer">The key you set is used to authenticate each NDEF sector, then the public trailer is written back and read to confirm it. No password is stored in the app, so it has to be typed here.</string>
+    <string name="key_field">Key</string>
+    <string name="apply">Apply</string>
+    <string name="remove">Remove</string>
 </resources>

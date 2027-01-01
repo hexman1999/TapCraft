@@ -195,13 +195,19 @@ object MifareWriteProtect {
             val trailer = profile.keyA() + profile.access + byteArrayOf(gpb) + key
             val ok = runCatching {
                 card.writeBlock(trailerBlock, trailer)
-                // The new key must open the sector and the trailer must read back as written.
-                card.authenticateSectorWithKeyB(sector, key) &&
+                // The proof of the write is taken with the key that was just set: on a protected
+                // card Key A may no longer be allowed to read the trailer, so Key A cannot be the
+                // witness for this.
+                MifareClassicReader.reselect(card)
+                val proved = card.authenticateSectorWithKeyB(sector, key) &&
                     card.readBlock(trailerBlock).copyOfRange(6, 10)
-                        .contentEquals(profile.access + gpb) &&
-                    // The card must still read with the public key: that is the point of this variant.
-                    card.authenticateSectorWithKeyA(sector, keyA) &&
+                        .contentEquals(profile.access + gpb)
+                // Then the card must still read with the public key: that is the point of this
+                // variant, and it is checked on a data block, which Key A can always read.
+                MifareClassicReader.reselect(card)
+                val stillReads = card.authenticateSectorWithKeyA(sector, keyA) &&
                     runCatching { card.readBlock(sector * blocks) }.isSuccess
+                proved && stillReads
             }.getOrDefault(false)
             if (!ok) {
                 val rolledBack = runCatching {

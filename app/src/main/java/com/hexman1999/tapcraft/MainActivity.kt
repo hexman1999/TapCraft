@@ -553,6 +553,8 @@ private fun TapCraftAppRoot(
                                         copyToClipboard(context, "TapCraft card report", report)
                                     }
                                 },
+                                onProtectMifareCard = { viewModel.protectMifareCard(it) },
+                                onUnprotectMifareCard = { viewModel.unprotectMifareCard(it) },
                                 onShareMifareReport = {
                                     viewModel.mifareReportText()?.let { report -> shareText(context, report) }
                                 },

@@ -33,7 +33,7 @@ object MifareReport {
             appendLine("  Trailer (16 bytes): ${sector.trailer ?: "unreadable"}")
             val decoded = sector.decoded
             if (decoded == null) {
-                appendLine("  Access: not read")
+                appendLine("  Access: NOT READ - the protection state of this sector is unknown")
             } else {
                 appendLine(
                     "  Access bytes: " + (sector.trailer ?: "").split(" ")

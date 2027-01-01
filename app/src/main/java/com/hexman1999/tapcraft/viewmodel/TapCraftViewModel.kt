@@ -43,6 +43,7 @@ import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareKeyProbe
 import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.nfc.MifareReport
+import com.hexman1999.tapcraft.nfc.MifareWriteProtect
 import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -99,6 +100,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     private val _hardwareStatus = MutableStateFlow(NfcHardwareStatus.UNAVAILABLE)
     val hardwareStatus: StateFlow<NfcHardwareStatus> = _hardwareStatus.asStateFlow()
 
+    private var pendingMifareKey: ByteArray? = null
+
     private var pendingProbeSector: Int? = null
     private var pendingProbePassword: String? = null
 
@@ -154,6 +157,10 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _mifareRepair = MutableStateFlow<MifareRepair.Report?>(null)
     val mifareRepair: StateFlow<MifareRepair.Report?> = _mifareRepair.asStateFlow()
+
+    private val _mifareKeyEncoding = MutableStateFlow<String?>(null)
+    /** The shape a typed password took on the last card that answered the probe. */
+    val mifareKeyEncoding: StateFlow<String?> = _mifareKeyEncoding.asStateFlow()
 
     private val _mifareRepairResults = MutableStateFlow<List<MifareRepair.SectorResult>>(emptyList())
     val mifareRepairResults: StateFlow<List<MifareRepair.SectorResult>> = _mifareRepairResults.asStateFlow()
@@ -223,6 +230,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.READ -> "Ready to Read" to "Hold your device near an NFC tag"
             NfcSessionMode.WRITE_RECORDS -> "Ready to Write" to "${NdefCodec.estimateMessageByteSize(_writeRecords.value)} bytes queued · Tap a writable tag"
             NfcSessionMode.WRITE_TARGET -> "Write target" to "Tap the card you will write to, so its real capacity is known"
+            NfcSessionMode.MIFARE_PROTECT -> "Protect writes" to "Tap the card again to require your key for every write"
+            NfcSessionMode.MIFARE_UNPROTECT -> "Remove protection" to "Tap the card again to put the public keys back"
             NfcSessionMode.MIFARE_PROBE -> "Try the key" to "Tap the card again to try the password on sector ${pendingProbeSector ?: 0}"
             NfcSessionMode.BIND_TAG -> "Link a tag" to "Tap the tag you want to link to \"${pendingBindProfileName ?: "a profile"}\""
             NfcSessionMode.WRITE_TASKS -> "Write Task Stack" to "${_automationTasks.value.count { it.enabled }} tasks · Tap a writable tag"
@@ -296,7 +305,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                 }
-                NfcSessionMode.MIFARE_PROBE -> {
+                NfcSessionMode.MIFARE_PROTECT -> "Protect writes" to "Tap the card again to require your key for every write"
+            NfcSessionMode.MIFARE_UNPROTECT -> "Remove protection" to "Tap the card again to put the public keys back"
+            NfcSessionMode.MIFARE_PROBE -> {
                     val sector = pendingProbeSector
                     val password = pendingProbePassword
                     pendingProbeSector = null
@@ -315,6 +326,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                                 MifareRepair.SectorResult(sector, probe.opened != null, probe.message)
                             val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
                             probe.opened?.let { opened ->
+                                _mifareKeyEncoding.value = opened.label
                                 viewModelScope.launch { prefsRepo.rememberMifareKeyEncoding(uid, opened.label) }
                             }
                             _mifareRepair.value = MifareRepair.diagnose(classic)
@@ -709,6 +721,40 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         startSession(NfcSessionMode.WRITE_RECORDS)
+    }
+
+    /**
+     * Puts a key on the NDEF sectors' writes, leaving Key A public so the card keeps reading.
+     * The password is not stored: removal asks for it again, which is what the warning says.
+     */
+    fun protectMifareCard(password: String) {
+        val key = mifareKeyBytes(password) ?: run {
+            viewModelScope.launch { _snackbarEvents.emit("Type the key first") }
+            return
+        }
+        pendingMifareKey = key
+        startSession(NfcSessionMode.MIFARE_PROTECT)
+    }
+
+    /** Takes the protection off with the key that was set, putting the public trailer back. */
+    fun unprotectMifareCard(password: String) {
+        val key = mifareKeyBytes(password) ?: run {
+            viewModelScope.launch { _snackbarEvents.emit("Type the key first") }
+            return
+        }
+        pendingMifareKey = key
+        startSession(NfcSessionMode.MIFARE_UNPROTECT)
+    }
+
+    /**
+     * The six bytes a typed key becomes. The shape recorded by the probe wins, so a key set by
+     * another app is read the same way here; otherwise the plainest reading is used.
+     */
+    private fun mifareKeyBytes(password: String): ByteArray? {
+        val candidates = MifareKeyProbe.candidates(password)
+        if (candidates.isEmpty()) return null
+        val recorded = mifareKeyEncoding.value
+        return candidates.firstOrNull { it.label == recorded }?.key ?: candidates.first().key
     }
 
     /**

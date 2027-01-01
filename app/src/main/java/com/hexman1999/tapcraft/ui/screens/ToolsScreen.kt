@@ -124,6 +124,8 @@ fun ToolsScreen(
     onRepairMifareSector: (Int) -> Unit,
     onProbeMifareKey: (Int, String) -> Unit,
     onCopyMifareReport: () -> Unit,
+    onProtectMifareCard: (String) -> Unit,
+    onUnprotectMifareCard: (String) -> Unit,
     onShareMifareReport: () -> Unit,
     onClearMifareRepair: () -> Unit,
     onImportProfiles: () -> Unit,
@@ -143,6 +145,7 @@ fun ToolsScreen(
     var pendingProfileDelete by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var pendingProfileRename by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var probeSector by remember { mutableStateOf<Int?>(null) }
+    var protectDialog by remember { mutableStateOf<String?>(null) }
     var showPasswordDialog by remember { mutableStateOf<Boolean?>(null) } // true=set, false=remove
     var showRawConsole by remember { mutableStateOf(false) }
 
@@ -466,6 +469,16 @@ fun ToolsScreen(
                     TextButton(onClick = onClearMifareRepair) { Text(stringResource(R.string.clear)) }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = { protectDialog = "protect" },
+                    modifier = Modifier.testTag("protect_writes_button")
+                ) { Text(stringResource(R.string.protect_writes)) }
+                TextButton(
+                    onClick = { protectDialog = "unprotect" },
+                    modifier = Modifier.testTag("unprotect_writes_button")
+                ) { Text(stringResource(R.string.remove_protection)) }
+            }
             if (mifareRepair != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
@@ -565,16 +578,19 @@ fun ToolsScreen(
                                 }
                             }
                         }
+                        // A sector whose Key B is not a default is exactly what the probe is for,
+                        // even when Key A still opens it for reading.
+                        if (sector.keysB.isEmpty()) {
+                            TextButton(
+                                onClick = { probeSector = sector.sector },
+                                modifier = Modifier.testTag("probe_sector_${sector.sector}")
+                            ) { Text(stringResource(R.string.try_key)) }
+                        }
                         if (sector.writable) {
                             TextButton(
                                 onClick = { onRepairMifareSector(sector.sector) },
                                 modifier = Modifier.testTag("repair_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.repair_sector)) }
-                        } else {
-                            TextButton(
-                                onClick = { probeSector = sector.sector },
-                                modifier = Modifier.testTag("probe_sector_${sector.sector}")
-                            ) { Text(stringResource(R.string.try_key)) }
                         }
                     }
                 }
@@ -861,6 +877,51 @@ fun ToolsScreen(
                 onClearHistory()
             },
             onDismiss = { confirmClearHistory = false }
+        )
+    }
+
+    protectDialog?.let { action ->
+        var key by remember(action) { mutableStateOf("") }
+        val protecting = action == "protect"
+        AlertDialog(
+            onDismissRequest = { protectDialog = null },
+            title = { Text(if (protecting) stringResource(R.string.protect_writes) else stringResource(R.string.remove_protection)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            if (protecting) R.string.protect_writes_explainer else R.string.remove_protection_explainer
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (protecting) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.protect_writes_limit),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.key_field)) },
+                        modifier = Modifier.testTag("mifare_key_field")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val typed = key
+                        protectDialog = null
+                        if (protecting) onProtectMifareCard(typed) else onUnprotectMifareCard(typed)
+                    },
+                    modifier = Modifier.testTag("mifare_key_confirm")
+                ) { Text(if (protecting) stringResource(R.string.apply) else stringResource(R.string.remove)) }
+            },
+            dismissButton = { TextButton(onClick = { protectDialog = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
