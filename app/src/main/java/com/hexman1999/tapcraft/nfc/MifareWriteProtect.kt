@@ -48,10 +48,32 @@ object MifareWriteProtect {
     }
 
     /**
-     * Data blocks: read with Key A or B, write with Key B only. Trailer: writable with Key B, which
-     * is what makes the protection removable and the card recoverable.
+     * Data blocks: read with Key A or B, write with Key B only. Trailer bits 011: the keys and the
+     * access bits stay writable with Key B, which is what makes the protection removable.
+     *
+     * MF1S50 Table 7 gives the trailer bits 100 an access-bits write of "never": that setting
+     * protects the data just as well, but the moment it is written the access bits can never be
+     * changed again, so the protection could never be undone. It is not written here.
      */
-    val WRITE_PROTECT_ACCESS: ByteArray = accessBytes(c1 = 0xF, c2 = 0x0, c3 = 0x0)
+    val WRITE_PROTECT_ACCESS: ByteArray = accessBytes(c1 = 0x7, c2 = 0x8, c3 = 0x8)
+
+    /**
+     * The one-way setting an earlier build of this app wrote (F0 FF 00, trailer bits 100). Kept only
+     * so a card that carries it can be recognised and told the truth: it cannot be undone.
+     */
+    val ONE_WAY_ACCESS: ByteArray = byteArrayOf(0xF0.toByte(), 0xFF.toByte(), 0x00)
+
+    /**
+     * Who may rewrite the access bits of a trailer, or null when nobody ever may again.
+     *
+     * MF1S50 Table 7: only the trailer bits 001 (Key A), 011 and 101 (Key B) allow the access bits
+     * to be written. Every other combination freezes them for the life of the card.
+     */
+    fun accessBitsWriter(trailerBits: Int): String? = when (trailerBits) {
+        0b001 -> "A"
+        0b011, 0b101 -> "B"
+        else -> null
+    }
 
     /** The NFC Forum trailer: readable and writable with either key, the state a card ships in. */
     val PUBLIC_ACCESS: ByteArray = accessBytes(c1 = 0x0, c2 = 0x8, c3 = 0x8)
@@ -199,6 +221,41 @@ object MifareWriteProtect {
             if (rollback == null || rollback.size != 16) {
                 steps.add(Step(sector, false, "Sector $sector: the trailer could not be read, so it was left alone."))
                 return Result(false, steps, "Sector $sector's trailer could not be read. Stopped there; nothing on it was changed.")
+            }
+            // Protecting writes a new set of access bits, so the trailer must still allow that.
+            // Table 7: only 001 may be rewritten with Key A, which is the key this path holds.
+            val decoded = MifareTrailer.decode(rollback)
+            val writer = decoded?.let { accessBitsWriter(it.trailerBits) }
+            if (decoded == null || writer == null) {
+                steps.add(
+                    Step(
+                        sector,
+                        false,
+                        "Sector $sector: its access bits can never be rewritten again, so protecting it " +
+                            "would be permanent. Left alone."
+                    )
+                )
+                return Result(
+                    false,
+                    steps,
+                    "Sector $sector is set so that its access bits can never change. Protecting it would " +
+                        "lock that in for good, so nothing was written."
+                )
+            }
+            if (writer != "A") {
+                steps.add(
+                    Step(
+                        sector,
+                        false,
+                        "Sector $sector: only Key B may rewrite its access bits, and this app does not have that key."
+                    )
+                )
+                return Result(
+                    false,
+                    steps,
+                    "Sector $sector's access bits can only be rewritten with Key B, which this app does not " +
+                        "have. Nothing was written."
+                )
             }
             val gpb = rollback[9]
             val profile = WRITE_PROTECT_PROFILE
