@@ -86,6 +86,7 @@ fun WriteScreen(
     onLoadPreset: (String) -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
+    capacityBytes: Int? = null,
     modifier: Modifier = Modifier
 ) {
     var showAddPicker by remember { mutableStateOf(false) }
@@ -163,7 +164,18 @@ fun WriteScreen(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    TagMemoryProgressBar(usedBytes = totalBytes, maxBytes = if (totalBytes > 504) 888 else if (totalBytes > 144) 504 else 144)
+                    // The bar is only honest when the capacity comes from a real tag: the last
+                    // one read. Guessing it from the payload size made every queue look like it
+                    // almost fit.
+                    if (capacityBytes != null && capacityBytes > 0) {
+                        TagMemoryProgressBar(usedBytes = totalBytes, maxBytes = capacityBytes)
+                    } else {
+                        Text(
+                            text = "$totalBytes B queued · tap a tag to see its capacity",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(

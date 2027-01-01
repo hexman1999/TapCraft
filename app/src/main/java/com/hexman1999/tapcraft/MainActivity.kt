@@ -401,7 +401,8 @@ private fun TapCraftAppRoot(
                                 onSaveProfile = { name -> viewModel.saveCurrentWriteProfile(name) },
                                 onLoadPreset = { preset -> viewModel.loadPresetTemplate(preset) },
                                 onExportJson = { exportLauncher.launch("tapcraft_profile.json") },
-                                onImportJson = { importLauncher.launch(arrayOf("application/json", "*/*")) }
+                                onImportJson = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                                capacityBytes = activeTag?.memoryMaxBytes?.takeIf { it > 0 }
                             )
                         }
                         composable(TapCraftTab.TASKS.route) {
