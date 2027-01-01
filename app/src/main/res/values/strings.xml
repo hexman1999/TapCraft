@@ -122,4 +122,5 @@
     <string name="emulate_tag_off">Emulation is off</string>
     <string name="emulate_tag_unsupported">This phone does not support NFC card emulation</string>
     <string name="stop_emulation">Stop</string>
+    <string name="formatted_no_records">Formatted, no records</string>
 </resources>

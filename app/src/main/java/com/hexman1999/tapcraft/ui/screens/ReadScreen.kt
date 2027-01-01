@@ -100,11 +100,18 @@ fun ReadScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            ReadHeroCard(
-                hardwareStatus = hardwareStatus,
-                onStartRead = onStartRead,
-                onOpenNfcSettings = onOpenNfcSettings
-            )
+            if (activeTag == null) {
+                ReadHeroCard(
+                    hardwareStatus = hardwareStatus,
+                    onOpenNfcSettings = onOpenNfcSettings
+                )
+            } else {
+                NfcStatusStrip(
+                    hardwareStatus = hardwareStatus,
+                    onStartRead = onStartRead,
+                    onOpenNfcSettings = onOpenNfcSettings
+                )
+            }
         }
 
         if (activeTag != null) {
@@ -158,7 +165,6 @@ fun ReadScreen(
 @Composable
 private fun ReadHeroCard(
     hardwareStatus: NfcHardwareStatus,
-    onStartRead: () -> Unit,
     onOpenNfcSettings: () -> Unit
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
@@ -175,7 +181,7 @@ private fun ReadHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 10f)
+                .heightIn(min = 200.dp)
         ) {
             AsyncImage(
                 model = R.drawable.img_nfc_radar_art_1798518954927,
@@ -200,9 +206,9 @@ private fun ReadHeroCard(
             )
             Column(
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxWidth()
                     .padding(22.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -227,31 +233,42 @@ private fun ReadHeroCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.82f)
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = onStartRead,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = HeroDeepNavy
-                        ),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("tap_to_scan_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Sensors,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.tap_to_scan),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * What the hero collapses to once a tag is being shown: the NFC state and the scan action, one
+ * line high, so the decoded records stay above the fold.
+ */
+@Composable
+private fun NfcStatusStrip(
+    hardwareStatus: NfcHardwareStatus,
+    onStartRead: () -> Unit,
+    onOpenNfcSettings: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("nfc_status_strip")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            NfcStatusPill(status = hardwareStatus, onOpenSettings = onOpenNfcSettings)
+            TextButton(onClick = onStartRead, modifier = Modifier.testTag("strip_scan_button")) {
+                Icon(Icons.Rounded.Sensors, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_scan))
             }
         }
     }
@@ -446,18 +463,27 @@ private fun ActiveTagInspectorCard(
                 }
             }
 
-            if (tag.records.isNotEmpty()) {
+            val meaningfulRecords = tag.records.filterNot { it.formatLabel == "EMPTY" }
+            if (meaningfulRecords.isEmpty() && tag.isFormatted) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.formatted_no_records),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (meaningfulRecords.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Decoded NDEF Records (${tag.records.size})",
+                    text = "Decoded NDEF Records (${meaningfulRecords.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    tag.records.forEach { record ->
+                    meaningfulRecords.forEach { record ->
                         ParsedRecordCard(
                             record = record,
                             onCopy = { onCopyText(record.content, "Record payload copied") },
