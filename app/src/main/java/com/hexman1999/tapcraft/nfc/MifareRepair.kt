@@ -80,9 +80,30 @@ object MifareRepair {
             else -> null
         }
         if (readable) {
-            runCatching {
-                val blocks = MifareClassicReader.blocksInSector(sector, card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096)
-                val raw = card.readBlock(sector * blocks + blocks - 1)
+            // The last thing the loop did was a refused authentication, which halts a MIFARE
+            // Classic: reading now would fail for that reason alone. Select again and authenticate
+            // with a key that is known to work before reading anything.
+            val blocks = MifareClassicReader.blocksInSector(
+                sector,
+                card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+            )
+            val trailerBlock = sector * blocks + blocks - 1
+            val readWith: () -> ByteArray? = {
+                MifareClassicReader.reselect(card)
+                val openedA = keysA.firstOrNull()?.let { hex ->
+                    MifareClassicReader.parseKey(hex)?.let {
+                        runCatching { card.authenticateSectorWithKeyA(sector, it) }.getOrDefault(false)
+                    } ?: false
+                } == true
+                val openedB = !openedA && keysB.firstOrNull()?.let { hex ->
+                    MifareClassicReader.parseKey(hex)?.let {
+                        runCatching { card.authenticateSectorWithKeyB(sector, it) }.getOrDefault(false)
+                    } ?: false
+                } == true
+                if (!openedA && !openedB) null else runCatching { card.readBlock(trailerBlock) }.getOrNull()
+            }
+            val raw = readWith()
+            if (raw != null) {
                 trailerBytes = raw
                 trailer = MifareClassicReader.formatBlock(raw)
                 decoded = MifareTrailer.decode(raw)
