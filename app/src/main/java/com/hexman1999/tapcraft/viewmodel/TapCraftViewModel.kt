@@ -33,6 +33,7 @@ import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
 import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
+import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -330,8 +331,20 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
                 NfcSessionMode.LOCK_READ_ONLY -> handleOpResult(NfcHardwareEngine.lockReadOnly(tag))
-                NfcSessionMode.SET_PASSWORD -> handleOpResult(NfcHardwareEngine.setNtagPassword(tag, pendingPassword))
-                NfcSessionMode.REMOVE_PASSWORD -> handleOpResult(NfcHardwareEngine.removeNtagPassword(tag, pendingPassword))
+                NfcSessionMode.SET_PASSWORD -> {
+                    val result = NtagPassword.apply(tag, pendingPassword)
+                    handleOpResult(
+                        if (result.success) NfcOperationResult.Success(result.message)
+                        else NfcOperationResult.Error(result.message)
+                    )
+                }
+                NfcSessionMode.REMOVE_PASSWORD -> {
+                    val result = NtagPassword.remove(tag, pendingPassword)
+                    handleOpResult(
+                        if (result.success) NfcOperationResult.Success(result.message)
+                        else NfcOperationResult.Error(result.message)
+                    )
+                }
                 NfcSessionMode.MIFARE_READ -> {
                     val card = MifareClassicReader.readCard(tag)
                     if (card == null) {
