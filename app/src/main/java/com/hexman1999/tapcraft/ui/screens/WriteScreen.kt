@@ -603,6 +603,12 @@ private fun RecordEditorSheet(
             }
 
             if (initial.type == RecordType.WIFI) {
+                Text(
+                    "Wi-Fi Simple Configuration has no hidden-network flag: the SSID is written " +
+                        "into the tag whether the network broadcasts it or not, so this only labels the record.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("WPA2", "WPA3", "WPA", "WEP", "OPEN").forEach { auth ->
                         FilterChip(
@@ -617,7 +623,7 @@ private fun RecordEditorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Hidden network", style = MaterialTheme.typography.bodyMedium)
+                    Text("Hidden network (label only)", style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = wifiHidden, onCheckedChange = { wifiHidden = it })
                 }
             }
