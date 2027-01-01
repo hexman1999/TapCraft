@@ -577,6 +577,18 @@ fun ToolsScreen(
                                     )
                                 }
                             }
+                            // Why Restore is not offered belongs with the sector's description, not
+                            // beside the buttons: a long text in the Row would be measured into the
+                            // sliver the weighted Column leaves and wrap one character per line.
+                            if (!sector.canRestore) {
+                                sector.restoreBlockedReason?.let { reason ->
+                                    Text(
+                                        reason,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                         // A sector whose Key B is not a default is exactly what the probe is for,
                         // even when Key A still opens it for reading.
@@ -591,14 +603,6 @@ fun ToolsScreen(
                                 onClick = { onRepairMifareSector(sector.sector) },
                                 modifier = Modifier.testTag("repair_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.repair_sector)) }
-                        } else {
-                            sector.restoreBlockedReason?.let { reason ->
-                                Text(
-                                    reason,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
