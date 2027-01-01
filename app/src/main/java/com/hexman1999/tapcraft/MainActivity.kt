@@ -527,6 +527,8 @@ private fun TapCraftAppRoot(
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
                                 onRenameProfile = { id, name -> viewModel.renameProfile(id, name) },
+                                onSetTaskDelay = { viewModel.setTaskDelay(it) },
+                                onSetTaskStopOnError = { viewModel.setTaskStopOnError(it) },
                                 onRunProfile = { viewModel.runProfileTasks(it) },
                                 mifareRepair = mifareRepair,
                                 mifareRepairResults = mifareRepairResults,

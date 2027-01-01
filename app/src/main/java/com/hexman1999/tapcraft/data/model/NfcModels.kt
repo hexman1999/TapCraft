@@ -229,7 +229,9 @@ data class UserPreferences(
     val dynamicColor: Boolean = false,
     val vibrateOnScan: Boolean = true,
     val soundOnScan: Boolean = true,
-    val autoOpenUrl: Boolean = false
+    val autoOpenUrl: Boolean = false,
+    val taskDelayMs: Int = 0,
+    val taskStopOnError: Boolean = false
 )
 
 data class RawCommandLog(

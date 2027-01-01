@@ -74,6 +74,7 @@ import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
 import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareRepair
+import com.hexman1999.tapcraft.nfc.TaskStackOptions
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.ui.components.ConfirmDestructiveDialog
@@ -103,6 +104,8 @@ fun ToolsScreen(
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onRenameProfile: (Long, String) -> Unit,
+    onSetTaskDelay: (Int) -> Unit,
+    onSetTaskStopOnError: (Boolean) -> Unit,
     onRunProfile: (SavedProfileEntity) -> Unit,
     onExportProfiles: () -> Unit,
     mifareRepair: MifareRepair.Report?,
@@ -645,6 +648,29 @@ fun ToolsScreen(
                             )
                         }
                     }
+                    Text(
+                        stringResource(R.string.task_execution),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        stringResource(R.string.pause_between_tasks),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TaskStackOptions.DELAY_CHOICES.forEach { ms ->
+                            FilterChip(
+                                selected = preferences.taskDelayMs == ms,
+                                onClick = { onSetTaskDelay(ms) },
+                                label = { Text(if (ms == 0) stringResource(R.string.no_pause) else "${ms} ms") }
+                            )
+                        }
+                    }
+                    PrefToggleRow(
+                        stringResource(R.string.stop_stack_on_failure),
+                        preferences.taskStopOnError,
+                        onSetTaskStopOnError
+                    )
                     PrefToggleRow("Dynamic Color (Android 12+)", preferences.dynamicColor, onSetDynamicColor)
                     PrefToggleRow("Haptic vibration on scan", preferences.vibrateOnScan, onSetVibrate)
                     PrefToggleRow("Sound chime on scan", preferences.soundOnScan, onSetSound)

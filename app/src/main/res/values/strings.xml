@@ -180,4 +180,8 @@
     <string name="card_prepare_results">Card preparation</string>
     <string name="rename_profile">Rename profile</string>
     <string name="rename">Rename</string>
+    <string name="task_execution">Task execution</string>
+    <string name="pause_between_tasks">Pause between tasks</string>
+    <string name="no_pause">No pause</string>
+    <string name="stop_stack_on_failure">Stop the stack when a task fails</string>
 </resources>

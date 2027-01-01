@@ -630,7 +630,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
         _pendingTaskStack.value = null
         if (keepAsCurrentStack) _automationTasks.value = pending.tasks
         viewModelScope.launch {
-            val logs = taskExecutor.executeStack(pending.tasks)
+            val prefs = preferences.value
+            val logs = taskExecutor.executeStack(pending.tasks, prefs.taskDelayMs, prefs.taskStopOnError)
             _taskExecutionLogs.value = logs
             _snackbarEvents.emit("Executed ${pending.tasks.count { it.enabled }} task(s) from a tag")
         }
@@ -774,7 +775,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun runAutomationTasks(tasks: List<AutomationTask> = _automationTasks.value) {
         viewModelScope.launch {
-            val logs = taskExecutor.executeStack(tasks)
+            val prefs = preferences.value
+            val logs = taskExecutor.executeStack(tasks, prefs.taskDelayMs, prefs.taskStopOnError)
             _taskExecutionLogs.value = logs
             _snackbarEvents.emit("Executed ${tasks.count { it.enabled }} task(s)")
         }
@@ -890,6 +892,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     fun setVibrateOnScan(enabled: Boolean) { viewModelScope.launch { prefsRepo.setVibrateOnScan(enabled) } }
     fun setSoundOnScan(enabled: Boolean) { viewModelScope.launch { prefsRepo.setSoundOnScan(enabled) } }
     fun setAutoOpenUrl(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoOpenUrl(enabled) } }
+    fun setTaskDelay(delayMs: Int) { viewModelScope.launch { prefsRepo.setTaskDelayMs(delayMs) } }
+    fun setTaskStopOnError(enabled: Boolean) { viewModelScope.launch { prefsRepo.setTaskStopOnError(enabled) } }
 
     @Suppress("DEPRECATION")
     private fun playFeedback(success: Boolean) {

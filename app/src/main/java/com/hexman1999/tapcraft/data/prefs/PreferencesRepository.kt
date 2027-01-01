@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hexman1999.tapcraft.data.model.UserPreferences
+import com.hexman1999.tapcraft.nfc.TaskStackOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,6 +23,8 @@ class PreferencesRepository(private val context: Context) {
         val VIBRATE_ON_SCAN = booleanPreferencesKey("vibrate_on_scan")
         val SOUND_ON_SCAN = booleanPreferencesKey("sound_on_scan")
         val AUTO_OPEN_URL = booleanPreferencesKey("auto_open_url")
+        val TASK_DELAY_MS = intPreferencesKey("task_delay_ms")
+        val TASK_STOP_ON_ERROR = booleanPreferencesKey("task_stop_on_error")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -29,7 +33,9 @@ class PreferencesRepository(private val context: Context) {
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             vibrateOnScan = prefs[Keys.VIBRATE_ON_SCAN] ?: true,
             soundOnScan = prefs[Keys.SOUND_ON_SCAN] ?: true,
-            autoOpenUrl = prefs[Keys.AUTO_OPEN_URL] ?: false
+            autoOpenUrl = prefs[Keys.AUTO_OPEN_URL] ?: false,
+            taskDelayMs = prefs[Keys.TASK_DELAY_MS] ?: 0,
+            taskStopOnError = prefs[Keys.TASK_STOP_ON_ERROR] ?: false
         )
     }
 
@@ -51,5 +57,13 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setAutoOpenUrl(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_OPEN_URL] = enabled }
+    }
+
+    suspend fun setTaskDelayMs(delayMs: Int) {
+        context.dataStore.edit { it[Keys.TASK_DELAY_MS] = TaskStackOptions.clampDelay(delayMs) }
+    }
+
+    suspend fun setTaskStopOnError(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.TASK_STOP_ON_ERROR] = enabled }
     }
 }

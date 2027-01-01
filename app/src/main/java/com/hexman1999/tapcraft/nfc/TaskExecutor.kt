@@ -49,15 +49,25 @@ class TaskExecutor(private val context: Context) {
     private var tts: TextToSpeech? = null
     private val httpClient = OkHttpClient()
 
-    suspend fun executeStack(tasks: List<AutomationTask>): List<String> {
+    suspend fun executeStack(
+        tasks: List<AutomationTask>,
+        delayMs: Int = 0,
+        stopOnError: Boolean = false
+    ): List<String> {
         val activeTasks = tasks.filter { it.enabled }
         if (activeTasks.isEmpty()) return listOf("No enabled tasks in this stack.")
         val logs = mutableListOf<String>()
-        for (task in activeTasks) {
+        val pause = TaskStackOptions.clampDelay(delayMs)
+        activeTasks.forEachIndexed { index, task ->
+            if (index > 0 && pause > 0) delay(pause.toLong())
             val result = runCatching { executeSingle(task) }.getOrElse {
                 "✗ ${task.type.title}: ${it.message ?: "Failed"}"
             }
             logs.add(result)
+            if (TaskStackOptions.shouldStop(stopOnError, result)) {
+                logs.add(TaskStackOptions.stoppedLine(activeTasks.size - index - 1))
+                return logs
+            }
         }
         return logs
     }
