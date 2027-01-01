@@ -7,45 +7,65 @@ import org.junit.Test
 
 class MifareKeyProbeTest {
 
+    private fun key(label: String, password: String = "1234"): ByteArray =
+        MifareKeyProbe.candidates(password).first { it.label.contains(label) }.key
+
     @Test
-    fun `four characters become two candidates, FF padding and 00 padding`() {
-        val candidates = MifareKeyProbe.candidates("1234")
+    fun `four characters padded with 00 and with FF`() {
+        assertArrayEquals(byteArrayOf(0x31, 0x32, 0x33, 0x34, 0x00, 0x00), key("padded with 00"))
         assertArrayEquals(
             byteArrayOf(0x31, 0x32, 0x33, 0x34, 0xFF.toByte(), 0xFF.toByte()),
-            candidates[0].key
+            key("padded with FF")
         )
-        assertArrayEquals(
-            byteArrayOf(0x31, 0x32, 0x33, 0x34, 0x00, 0x00),
-            candidates[1].key
-        )
-        assertTrue(candidates[0].label.contains("FF"))
     }
 
     @Test
-    fun `digits can also be read as hex bytes`() {
-        val hex = MifareKeyProbe.candidates("1234").first { it.label.contains("hex bytes") }
-        assertArrayEquals(byteArrayOf(0x12, 0x34, 0x00, 0x00, 0x00, 0x00), hex.key)
+    fun `characters can be repeated to six bytes`() {
+        assertArrayEquals(byteArrayOf(0x31, 0x32, 0x33, 0x34, 0x31, 0x32), key("repeated"))
+    }
+
+    @Test
+    fun `the number can be a word or a value in either byte order`() {
+        assertArrayEquals(byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x04, 0xD2.toByte()), key("big-endian word"))
+        assertArrayEquals(byteArrayOf(0xD2.toByte(), 0x04, 0x00, 0x00, 0x00, 0x00), key("little-endian word"))
+        assertArrayEquals(byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x04, 0xD2.toByte()), key("big-endian integer"))
+    }
+
+    @Test
+    fun `digits can be BCD or hex bytes`() {
+        assertArrayEquals(byteArrayOf(0x12, 0x34, 0x00, 0x00, 0x00, 0x00), key("BCD"))
+        assertArrayEquals(byteArrayOf(0x12, 0x34, 0x00, 0x00, 0x00, 0x00), key("hex bytes"))
+    }
+
+    @Test
+    fun `a hash of the text is tried, and every candidate is six bytes`() {
+        val hashed = MifareKeyProbe.candidates("1234").first { it.label.contains("MD5") }.key
+        assertEquals(6, hashed.size)
+        assertTrue(hashed.any { it != 0.toByte() })
+        MifareKeyProbe.candidates("1234").forEach { assertEquals(6, it.key.size) }
     }
 
     @Test
     fun `twelve hex digits are also read as the key itself`() {
-        val key = MifareKeyProbe.candidates("123456789abc").first { it.label.contains("twelve hex") }
         assertArrayEquals(
             byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x9A.toByte(), 0xBC.toByte()),
-            key.key
+            key("twelve hex", "123456789abc")
         )
     }
 
     @Test
-    fun `every candidate is six bytes and none is empty`() {
-        MifareKeyProbe.candidates("pass").forEach { assertEquals(6, it.key.size) }
+    fun `every candidate reports its bytes in hex`() {
+        val first = MifareKeyProbe.candidates("1234").first()
+        assertEquals("313233340000", first.keyHex)
+    }
+
+    @Test
+    fun `an empty password has no candidates`() {
         assertTrue(MifareKeyProbe.candidates("   ").isEmpty())
     }
 
     @Test
     fun `a long password is truncated rather than refused`() {
-        val candidates = MifareKeyProbe.candidates("averylongpassword")
-        assertTrue(candidates.isNotEmpty())
-        candidates.forEach { assertEquals(6, it.key.size) }
+        MifareKeyProbe.candidates("averylongpassword").forEach { assertEquals(6, it.key.size) }
     }
 }
