@@ -231,6 +231,7 @@ private fun TapCraftAppRoot(
     val mifareRepairResults by viewModel.mifareRepairResults.collectAsStateWithLifecycle()
     val ntagDiagnosis by viewModel.ntagDiagnosis.collectAsStateWithLifecycle()
     val mifareFormatSteps by viewModel.mifareFormatSteps.collectAsStateWithLifecycle()
+    val writeTarget by viewModel.writeTarget.collectAsStateWithLifecycle()
     val emulationActive by viewModel.emulationActive.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -466,12 +467,15 @@ private fun TapCraftAppRoot(
                                 onDuplicate = { viewModel.duplicateWriteRecord(it) },
                                 onMove = { id, delta -> viewModel.moveWriteRecord(id, delta) },
                                 onClearAll = { viewModel.clearWriteRecords() },
-                                onWriteToTag = { viewModel.startSession(NfcSessionMode.WRITE_RECORDS) },
+                                onWriteToTag = { viewModel.requestWriteToTag() },
                                 onSaveProfile = { name -> viewModel.saveCurrentWriteProfile(name) },
                                 onLoadPreset = { preset -> viewModel.loadPresetTemplate(preset) },
                                 onExportJson = { exportLauncher.launch("tapcraft_profile.json") },
                                 onImportJson = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                                capacityBytes = activeTag?.memoryMaxBytes?.takeIf { it > 0 }
+                                capacityBytes = (writeTarget ?: activeTag)?.memoryMaxBytes?.takeIf { it > 0 },
+                                writeTarget = writeTarget,
+                                onReadWriteTarget = { viewModel.startWriteTargetScan() },
+                                onClearWriteTarget = { viewModel.clearWriteTarget() },
                             )
                         }
                         composable(TapCraftTab.TASKS.route) {

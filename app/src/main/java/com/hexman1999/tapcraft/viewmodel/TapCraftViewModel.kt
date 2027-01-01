@@ -34,6 +34,7 @@ import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.data.model.WriteRecord
 import com.hexman1999.tapcraft.nfc.NfcHardwareEngine
 import com.hexman1999.tapcraft.nfc.NfcOperationResult
+import com.hexman1999.tapcraft.nfc.WriteFit
 import com.hexman1999.tapcraft.nfc.TaskExecutor
 import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
@@ -94,6 +95,10 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _hardwareStatus = MutableStateFlow(NfcHardwareStatus.UNAVAILABLE)
     val hardwareStatus: StateFlow<NfcHardwareStatus> = _hardwareStatus.asStateFlow()
+
+    private val _writeTarget = MutableStateFlow<ScannedTagInfo?>(null)
+    /** The card the Write screen has read: its capacity and what is already on it. */
+    val writeTarget: StateFlow<ScannedTagInfo?> = _writeTarget.asStateFlow()
 
     private val _activeTag = MutableStateFlow<ScannedTagInfo?>(null)
     val activeTag: StateFlow<ScannedTagInfo?> = _activeTag.asStateFlow()
@@ -196,6 +201,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
         val (title, subtitle) = when (mode) {
             NfcSessionMode.READ -> "Ready to Read" to "Hold your device near an NFC tag"
             NfcSessionMode.WRITE_RECORDS -> "Ready to Write" to "${NdefCodec.estimateMessageByteSize(_writeRecords.value)} bytes queued · Tap a writable tag"
+            NfcSessionMode.WRITE_TARGET -> "Write target" to "Tap the card you will write to, so its real capacity is known"
             NfcSessionMode.WRITE_TASKS -> "Write Task Stack" to "${_automationTasks.value.count { it.enabled }} tasks · Tap a writable tag"
             NfcSessionMode.COPY_SOURCE -> "Step 1: Read Source Tag" to "Tap the tag you want to clone"
             NfcSessionMode.COPY_TARGET -> "Step 2: Write Target Tag" to "Tap the blank destination tag"
@@ -258,9 +264,36 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                 }
+                NfcSessionMode.WRITE_TARGET -> {
+                    // Only a card that was actually read may set the capacity: the write screen
+                    // refuses to draw a bar, or start a write, without one.
+                    val (info, _) = NfcHardwareEngine.inspectTag(tag)
+                    if (info.memoryMaxBytes > 0) {
+                        _writeTarget.value = info
+                        playFeedback(success = true)
+                        _overlayState.value = current.copy(
+                            isSuccess = true,
+                            statusText = "${info.tagType} · ${info.memoryUsedBytes} of ${info.memoryMaxBytes} B used · " +
+                                "${info.memoryMaxBytes - info.memoryUsedBytes} B free"
+                        )
+                    } else {
+                        _writeTarget.value = null
+                        playFeedback(success = false)
+                        _overlayState.value = current.copy(
+                            isSuccess = false,
+                            statusText = "This card has no NDEF area, so it cannot be written yet. Format it first, then read it here."
+                        )
+                    }
+                }
                 NfcSessionMode.WRITE_RECORDS -> {
                     val msg = NdefCodec.buildNdefMessage(_writeRecords.value)
                     val res = NfcHardwareEngine.writeMessage(tag, msg)
+                    // The card that was just written is the card in hand: its used bytes changed,
+                    // so the bar and the fit check move with it.
+                    if (res is NfcOperationResult.Success) {
+                        val (info, _) = NfcHardwareEngine.inspectTag(tag)
+                        if (info.memoryMaxBytes > 0) _writeTarget.value = info
+                    }
                     handleOpResult(res)
                 }
                 NfcSessionMode.WRITE_TASKS -> {
@@ -561,6 +594,36 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     fun clearMemoryDump() {
         _memoryDump.value = null
+    }
+
+    /**
+     * Starts a write only when a card has been read and the message fits it. The numbers come from
+     * the card, never from the message size, so the refusal happens before the tap that writes.
+     */
+    fun requestWriteToTag() {
+        val records = _writeRecords.value
+        if (records.isEmpty()) {
+            viewModelScope.launch { _snackbarEvents.emit("Add something to write first") }
+            return
+        }
+        val payload = NdefCodec.estimateMessageByteSize(records)
+        val target = _writeTarget.value
+        val fit = WriteFit.check(payload, target?.memoryMaxBytes)
+        if (!fit.fits) {
+            viewModelScope.launch { _snackbarEvents.emit(fit.problem ?: "This card cannot take the message") }
+            return
+        }
+        startSession(NfcSessionMode.WRITE_RECORDS)
+    }
+
+    /** Arms a read of the card the user intends to write to. */
+    fun startWriteTargetScan() {
+        _writeTarget.value = null
+        startSession(NfcSessionMode.WRITE_TARGET)
+    }
+
+    fun clearWriteTarget() {
+        _writeTarget.value = null
     }
 
     /** Reads what a tag says about its own password protection, without changing anything. */

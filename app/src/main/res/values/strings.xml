@@ -184,4 +184,9 @@
     <string name="pause_between_tasks">Pause between tasks</string>
     <string name="no_pause">No pause</string>
     <string name="stop_stack_on_failure">Stop the stack when a task fails</string>
+    <string name="card_ready_for_write">%1$s · %2$d B free of %3$d B</string>
+    <string name="read_another_card">Read another card</string>
+    <string name="forget_card">Forget card</string>
+    <string name="no_card_read_for_write">No card read yet. Read a card and this screen will show what it holds and whether the message fits.</string>
+    <string name="read_the_card">Read the card</string>
 </resources>

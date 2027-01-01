@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.codec.NdefCodec
+import com.hexman1999.tapcraft.data.model.ScannedTagInfo
+import com.hexman1999.tapcraft.nfc.WriteFit
 import com.hexman1999.tapcraft.data.model.RecordCategory
 import com.hexman1999.tapcraft.data.model.RecordType
 import com.hexman1999.tapcraft.data.model.WriteRecord
@@ -88,6 +90,9 @@ fun WriteScreen(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     capacityBytes: Int? = null,
+    writeTarget: ScannedTagInfo? = null,
+    onReadWriteTarget: () -> Unit = {},
+    onClearWriteTarget: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showAddPicker by remember { mutableStateOf(false) }
@@ -97,6 +102,9 @@ fun WriteScreen(
     var confirmClearAll by remember { mutableStateOf(false) }
 
     val totalBytes = remember(records) { NdefCodec.estimateMessageByteSize(records) }
+    val fit = remember(totalBytes, writeTarget?.memoryMaxBytes) {
+        WriteFit.check(totalBytes, writeTarget?.memoryMaxBytes)
+    }
     val chipHint = remember(totalBytes) { NdefCodec.recommendedTagChip(totalBytes) }
 
     LazyColumn(
@@ -166,23 +174,57 @@ fun WriteScreen(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    // The bar is only honest when the capacity comes from a real tag: the last
-                    // one read. Guessing it from the payload size made every queue look like it
-                    // almost fit.
-                    if (capacityBytes != null && capacityBytes > 0) {
+                    // The bar is only honest when the capacity comes from a card that was read.
+                    // With no card there is no bar: a guessed capacity made every queue look like
+                    // it almost fit.
+                    if (writeTarget != null && capacityBytes != null && capacityBytes > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.card_ready_for_write,
+                                writeTarget.tagType,
+                                (capacityBytes - writeTarget.memoryUsedBytes).coerceAtLeast(0),
+                                capacityBytes
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(8.dp))
                         TagMemoryProgressBar(usedBytes = totalBytes, maxBytes = capacityBytes)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = onReadWriteTarget, modifier = Modifier.testTag("read_write_target_button")) {
+                                Text(stringResource(R.string.read_another_card))
+                            }
+                            TextButton(onClick = onClearWriteTarget) {
+                                Text(stringResource(R.string.forget_card))
+                            }
+                        }
                     } else {
                         Text(
-                            text = "$totalBytes B queued · tap a tag to see its capacity",
+                            text = stringResource(R.string.no_card_read_for_write),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton(
+                            onClick = onReadWriteTarget,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("read_write_target_button")
+                        ) { Text(stringResource(R.string.read_the_card)) }
+                    }
+                    if (!fit.fits && records.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = fit.problem ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onWriteToTag,
-                            enabled = records.isNotEmpty(),
+                            enabled = records.isNotEmpty() && fit.fits,
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
