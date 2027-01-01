@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatClear
@@ -67,6 +68,7 @@ import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
+import com.hexman1999.tapcraft.data.model.MifareCard
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.ui.components.SectionHeader
@@ -80,10 +82,15 @@ fun ToolsScreen(
     preferences: UserPreferences,
     rawLogs: List<RawCommandLog>,
     memoryDump: Type2MemoryDump?,
+    mifareCard: MifareCard?,
+    mifareUnavailable: String?,
     onStartToolSession: (NfcSessionMode, String?, String?, String?) -> Unit,
     onCopyMemoryDump: () -> Unit,
     onShareMemoryDump: () -> Unit,
     onClearMemoryDump: () -> Unit,
+    onCopyMifareCard: () -> Unit,
+    onShareMifareCard: () -> Unit,
+    onClearMifareCard: () -> Unit,
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onClearRawLogs: () -> Unit,
@@ -149,6 +156,17 @@ fun ToolsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_memory_dump")
+                    )
+                    ToolBentoTile(
+                        title = stringResource(R.string.mifare_classic),
+                        subtitle = stringResource(R.string.mifare_classic_subtitle),
+                        icon = Icons.Rounded.CreditCard,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        onClick = { onStartToolSession(NfcSessionMode.MIFARE_READ, null, null, null) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tool_mifare")
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,6 +304,78 @@ fun ToolsScreen(
                             FilledTonalButton(onClick = onCopyMemoryDump) { Text(stringResource(R.string.copy)) }
                             FilledTonalButton(onClick = onShareMemoryDump) { Text(stringResource(R.string.share)) }
                             TextButton(onClick = onClearMemoryDump) { Text(stringResource(R.string.clear)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        mifareUnavailable?.let { reason ->
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            stringResource(R.string.mifare_unavailable_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(reason, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = onClearMifareCard) { Text(stringResource(R.string.clear)) }
+                    }
+                }
+            }
+        }
+
+        mifareCard?.let { card ->
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.mifare_card), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${card.typeName} · UID ${card.uidHex} · ${card.readableSectors}/${card.sectors.size} sectors",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        card.error?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = card.sectors.take(8).joinToString("\n") { sector ->
+                                if (!sector.authenticated) {
+                                    "Sector %02X  locked".format(sector.index)
+                                } else {
+                                    "Sector %02X  key A %s  %d blocks".format(
+                                        sector.index, sector.keyUsed, sector.blocks.size
+                                    )
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = MonoFontFamily
+                        )
+                        if (card.sectors.size > 8) {
+                            Text(
+                                "… ${card.sectors.size - 8} more sectors in the copy/share text",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = onCopyMifareCard) { Text(stringResource(R.string.copy)) }
+                            FilledTonalButton(onClick = onShareMifareCard) { Text(stringResource(R.string.share)) }
+                            TextButton(onClick = onClearMifareCard) { Text(stringResource(R.string.clear)) }
                         }
                     }
                 }

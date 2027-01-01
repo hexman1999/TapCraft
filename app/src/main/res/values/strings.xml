@@ -111,4 +111,8 @@
     <string name="bulk_erase_subtitle">Tag after tag</string>
     <string name="bulk_format">Bulk Format</string>
     <string name="bulk_format_subtitle">Tag after tag</string>
+    <string name="mifare_classic">MIFARE Classic</string>
+    <string name="mifare_classic_subtitle">Sectors and blocks</string>
+    <string name="mifare_unavailable_title">MIFARE Classic is not available on this phone</string>
+    <string name="mifare_card">MIFARE Card</string>
 </resources>

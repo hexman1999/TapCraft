@@ -218,6 +218,7 @@ enum class NfcSessionMode {
     SET_PASSWORD,
     REMOVE_PASSWORD,
     MEMORY_DUMP,
+    MIFARE_READ,
     RAW_COMMAND
 }
 

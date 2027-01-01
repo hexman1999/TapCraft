@@ -219,6 +219,8 @@ private fun TapCraftAppRoot(
     val rawLogs by viewModel.rawCommandLogs.collectAsStateWithLifecycle()
     val pendingTasks by viewModel.pendingTaskStack.collectAsStateWithLifecycle()
     val memoryDump by viewModel.memoryDump.collectAsStateWithLifecycle()
+    val mifareCard by viewModel.mifareCard.collectAsStateWithLifecycle()
+    val mifareUnavailable by viewModel.mifareUnavailable.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -432,6 +434,16 @@ private fun TapCraftAppRoot(
                                 },
                                 onShareMemoryDump = { memoryDump?.let { shareText(context, it.toText()) } },
                                 onClearMemoryDump = { viewModel.clearMemoryDump() },
+                                mifareCard = mifareCard,
+                                mifareUnavailable = mifareUnavailable,
+                                onCopyMifareCard = {
+                                    mifareCard?.let { card ->
+                                        copyToClipboard(context, card.toText())
+                                        coroutineScope.launch { snackbarHostState.showSnackbar("MIFARE dump copied") }
+                                    }
+                                },
+                                onShareMifareCard = { mifareCard?.let { shareText(context, it.toText()) } },
+                                onClearMifareCard = { viewModel.clearMifareCard() },
                                 onStartToolSession = { mode, pwd, hex, tech ->
                                     viewModel.startSession(mode, password = pwd, rawHex = hex, rawTech = tech)
                                 },

@@ -23,12 +23,14 @@ import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.RecordType
 import com.hexman1999.tapcraft.data.model.ScannedTagInfo
 import com.hexman1999.tapcraft.data.model.TaskType
+import com.hexman1999.tapcraft.data.model.MifareCard
 import com.hexman1999.tapcraft.data.model.Type2MemoryDump
 import com.hexman1999.tapcraft.data.model.UserPreferences
 import com.hexman1999.tapcraft.data.model.WriteRecord
 import com.hexman1999.tapcraft.nfc.NfcHardwareEngine
 import com.hexman1999.tapcraft.nfc.NfcOperationResult
 import com.hexman1999.tapcraft.nfc.TaskExecutor
+import com.hexman1999.tapcraft.nfc.MifareClassicReader
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +109,12 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     private val _memoryDump = MutableStateFlow<Type2MemoryDump?>(null)
     val memoryDump: StateFlow<Type2MemoryDump?> = _memoryDump.asStateFlow()
 
+    private val _mifareCard = MutableStateFlow<MifareCard?>(null)
+    val mifareCard: StateFlow<MifareCard?> = _mifareCard.asStateFlow()
+
+    private val _mifareUnavailable = MutableStateFlow<String?>(null)
+    val mifareUnavailable: StateFlow<String?> = _mifareUnavailable.asStateFlow()
+
     private val _rawCommandLogs = MutableStateFlow<List<RawCommandLog>>(emptyList())
     val rawCommandLogs: StateFlow<List<RawCommandLog>> = _rawCommandLogs.asStateFlow()
 
@@ -172,6 +180,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.LOCK_READ_ONLY -> "Permanent Lock" to "Tap a tag to make it permanently Read-Only"
             NfcSessionMode.SET_PASSWORD -> "Set Password" to "Tap an NTAG213/215/216 tag to lock writes"
             NfcSessionMode.MEMORY_DUMP -> "Memory Dump" to "Tap an NTAG213/215/216 or Ultralight tag to read every page"
+            NfcSessionMode.MIFARE_READ -> "MIFARE Classic" to "Tap a MIFARE Classic card to open its sectors"
             NfcSessionMode.REMOVE_PASSWORD -> "Remove Password" to "Tap your protected NTAG tag to unlock"
             NfcSessionMode.RAW_COMMAND -> "Send Raw Command" to "$pendingRawTech · $pendingRawCommandHex"
             NfcSessionMode.IDLE -> "" to ""
@@ -293,6 +302,26 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                 NfcSessionMode.LOCK_READ_ONLY -> handleOpResult(NfcHardwareEngine.lockReadOnly(tag))
                 NfcSessionMode.SET_PASSWORD -> handleOpResult(NfcHardwareEngine.setNtagPassword(tag, pendingPassword))
                 NfcSessionMode.REMOVE_PASSWORD -> handleOpResult(NfcHardwareEngine.removeNtagPassword(tag, pendingPassword))
+                NfcSessionMode.MIFARE_READ -> {
+                    val card = MifareClassicReader.readCard(tag)
+                    if (card == null) {
+                        _mifareCard.value = null
+                        _mifareUnavailable.value = MifareClassicReader.unsupportedReason()
+                        playFeedback(success = false)
+                        _overlayState.value = current.copy(
+                            isSuccess = false,
+                            statusText = "MIFARE Classic is not available on this phone's NFC controller"
+                        )
+                    } else {
+                        _mifareUnavailable.value = null
+                        _mifareCard.value = card
+                        playFeedback(success = true)
+                        _overlayState.value = current.copy(
+                            isSuccess = true,
+                            statusText = "${card.typeName} · ${card.readableSectors} of ${card.sectors.size} sectors opened"
+                        )
+                    }
+                }
                 NfcSessionMode.MEMORY_DUMP -> {
                     val dump = Type2MemoryReader.read(tag)
                     _memoryDump.value = dump
@@ -354,6 +383,11 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _pendingTaskStack.value = PendingTaskStack(result.accepted, rejected)
+    }
+
+    fun clearMifareCard() {
+        _mifareCard.value = null
+        _mifareUnavailable.value = null
     }
 
     fun clearMemoryDump() {
