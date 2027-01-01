@@ -177,7 +177,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.WRITE_TASKS -> "Write Task Stack" to "${_automationTasks.value.count { it.enabled }} tasks · Tap a writable tag"
             NfcSessionMode.COPY_SOURCE -> "Step 1: Read Source Tag" to "Tap the tag you want to clone"
             NfcSessionMode.COPY_TARGET -> "Step 2: Write Target Tag" to "Tap the blank destination tag"
-            NfcSessionMode.COPY_INFINITE -> "Copy to Infinity" to "Tap blank tags one by one to duplicate"
+            NfcSessionMode.COPY_INFINITE -> "Copy to Infinity" to "Tap the reference tag first, then the tags to copy onto"
             NfcSessionMode.ERASE -> "Erase Tag" to "Tap a tag to wipe its NDEF memory"
             NfcSessionMode.BULK_ERASE -> "Bulk Erase" to "Stay here and tap tag after tag; each one is erased as you go"
             NfcSessionMode.BULK_FORMAT -> "Bulk Format" to "Stay here and tap tag after tag; each one is formatted as you go"
@@ -189,6 +189,10 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.REMOVE_PASSWORD -> "Remove Password" to "Tap your protected NTAG tag to unlock"
             NfcSessionMode.RAW_COMMAND -> "Send Raw Command" to "$pendingRawTech · $pendingRawCommandHex"
             NfcSessionMode.IDLE -> "" to ""
+        }
+        if (mode == NfcSessionMode.COPY_INFINITE) {
+            // A new session starts without a reference: the first tag tapped becomes one.
+            _copiedMessage.value = null
         }
         _overlayState.value = NfcOverlayState(
             mode = mode,
@@ -268,19 +272,40 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
                 NfcSessionMode.COPY_INFINITE -> {
-                    val msg = _copiedMessage.value ?: NdefCodec.buildNdefMessage(_writeRecords.value)
-                    val res = NfcHardwareEngine.writeMessage(tag, msg)
-                    if (res is NfcOperationResult.Success) {
-                        playFeedback(success = true)
-                        val newCount = current.infiniteCount + 1
-                        _overlayState.value = current.copy(
-                            isSuccess = null,
-                            infiniteCount = newCount,
-                            statusText = "Wrote tag #$newCount · Ready for next tag!"
-                        )
-                    } else if (res is NfcOperationResult.Error) {
-                        playFeedback(success = false)
-                        _overlayState.value = current.copy(isSuccess = false, statusText = res.message)
+                    // The first tag of the session is the reference: it is read, never written.
+                    // Everything tapped after it gets that content.
+                    val reference = _copiedMessage.value
+                    if (reference == null) {
+                        val (info, rawMsg) = NfcHardwareEngine.inspectTag(tag)
+                        if (rawMsg == null) {
+                            playFeedback(success = false)
+                            _overlayState.value = current.copy(
+                                isSuccess = false,
+                                statusText = "This tag has no NDEF content to use as the reference. Tap another one."
+                            )
+                        } else {
+                            _copiedMessage.value = rawMsg
+                            _activeTag.value = info
+                            playFeedback(success = true)
+                            _overlayState.value = current.copy(
+                                isSuccess = null,
+                                statusText = "Reference captured: ${rawMsg.toByteArray().size} B from ${info.tagType} · tap the tags to copy onto"
+                            )
+                        }
+                    } else {
+                        val res = NfcHardwareEngine.writeMessage(tag, reference)
+                        if (res is NfcOperationResult.Success) {
+                            playFeedback(success = true)
+                            val newCount = current.infiniteCount + 1
+                            _overlayState.value = current.copy(
+                                isSuccess = null,
+                                infiniteCount = newCount,
+                                statusText = "Wrote tag #$newCount · Ready for next tag!"
+                            )
+                        } else if (res is NfcOperationResult.Error) {
+                            playFeedback(success = false)
+                            _overlayState.value = current.copy(isSuccess = false, statusText = res.message)
+                        }
                     }
                 }
                 NfcSessionMode.ERASE -> handleOpResult(NfcHardwareEngine.eraseTag(tag))
