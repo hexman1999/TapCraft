@@ -39,6 +39,24 @@ interface TapCraftDao {
     @Query("UPDATE saved_profiles SET name = :name, updatedAtMs = :nowMs WHERE id = :id")
     suspend fun renameProfile(id: Long, name: String, nowMs: Long)
 
+    @Query("SELECT * FROM tag_bindings ORDER BY boundAtMs DESC")
+    fun observeTagBindings(): Flow<List<TagBindingEntity>>
+
+    @Query("SELECT * FROM tag_bindings WHERE uidHex = :uidHex LIMIT 1")
+    suspend fun bindingFor(uidHex: String): TagBindingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveTagBinding(binding: TagBindingEntity)
+
+    @Query("UPDATE tag_bindings SET profileName = :name WHERE profileId = :profileId")
+    suspend fun renameTagBinding(profileId: Long, name: String)
+
+    @Query("DELETE FROM tag_bindings WHERE uidHex = :uidHex")
+    suspend fun deleteTagBinding(uidHex: String)
+
+    @Query("DELETE FROM tag_bindings WHERE profileId = :profileId")
+    suspend fun deleteTagBindingsForProfile(profileId: Long)
+
     @Query("DELETE FROM saved_profiles WHERE id = :id")
     suspend fun deleteProfileById(id: Long)
 

@@ -232,6 +232,8 @@ private fun TapCraftAppRoot(
     val ntagDiagnosis by viewModel.ntagDiagnosis.collectAsStateWithLifecycle()
     val mifareFormatSteps by viewModel.mifareFormatSteps.collectAsStateWithLifecycle()
     val writeTarget by viewModel.writeTarget.collectAsStateWithLifecycle()
+    val tagBindings by viewModel.tagBindings.collectAsStateWithLifecycle()
+    val boundProfilePrompt by viewModel.boundProfilePrompt.collectAsStateWithLifecycle()
     val emulationActive by viewModel.emulationActive.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -531,6 +533,9 @@ private fun TapCraftAppRoot(
                                 },
                                 onDeleteProfile = { viewModel.deleteProfile(it) },
                                 onRenameProfile = { id, name -> viewModel.renameProfile(id, name) },
+                                tagBindings = tagBindings,
+                                onBindProfile = { viewModel.bindProfileToTag(it) },
+                                onUnbindTag = { viewModel.unbindTag(it) },
                                 onSetTaskDelay = { viewModel.setTaskDelay(it) },
                                 onSetTaskStopOnError = { viewModel.setTaskStopOnError(it) },
                                 onRunProfile = { viewModel.runProfileTasks(it) },
@@ -566,6 +571,35 @@ private fun TapCraftAppRoot(
         onDismiss = { viewModel.dismissSession() },
         onOpenSettings = onOpenNfcSettings
     )
+
+    // A tag the user linked to a profile asks before anything is loaded: a tag in someone else's
+    // hand must not change the app on its own.
+    boundProfilePrompt?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissBoundProfilePrompt() },
+            title = { Text(stringResource(R.string.linked_tag_tapped)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.linked_tag_message,
+                        profile.name,
+                        if (profile.kind == "WRITE") "Write" else "Tasks"
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.loadBoundProfile() },
+                    modifier = Modifier.testTag("load_linked_profile")
+                ) { Text(stringResource(R.string.load_profile)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissBoundProfilePrompt() }) {
+                    Text(stringResource(R.string.not_now))
+                }
+            }
+        )
+    }
 
     // A task stack that came from a scanned tag never runs on its own: the user sees what it
     // would do and decides.

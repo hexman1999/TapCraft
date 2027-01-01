@@ -4,6 +4,7 @@ import com.hexman1999.tapcraft.data.codec.NdefCodec
 import com.hexman1999.tapcraft.data.db.DraftTaskEntity
 import com.hexman1999.tapcraft.data.db.DraftWriteRecordEntity
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
+import com.hexman1999.tapcraft.data.db.TagBindingEntity
 import com.hexman1999.tapcraft.data.db.ScanHistoryEntity
 import com.hexman1999.tapcraft.data.db.TapCraftDao
 import com.hexman1999.tapcraft.data.model.AutomationTask
@@ -54,10 +55,31 @@ class TapCraftRepository(private val dao: TapCraftDao) {
         return dao.insertProfile(entity)
     }
 
-    suspend fun deleteProfile(id: Long) = dao.deleteProfileById(id)
+    suspend fun deleteProfile(id: Long) {
+        dao.deleteTagBindingsForProfile(id)
+        dao.deleteProfileById(id)
+    }
 
-    suspend fun renameProfile(id: Long, name: String) =
+    val tagBindings: Flow<List<TagBindingEntity>> = dao.observeTagBindings()
+
+    suspend fun bindingFor(uidHex: String): TagBindingEntity? = dao.bindingFor(uidHex)
+
+    suspend fun bindTag(uidHex: String, profile: SavedProfileEntity) {
+        // One tag holds one profile, and one profile shows on one tag: rebinding either side
+        // replaces the old pairing instead of leaving a stale one behind.
+        dao.deleteTagBindingsForProfile(profile.id)
+        dao.saveTagBinding(
+            TagBindingEntity(uidHex = uidHex, profileId = profile.id, profileName = profile.name)
+        )
+    }
+
+    suspend fun unbindTag(uidHex: String) = dao.deleteTagBinding(uidHex)
+
+    suspend fun renameProfile(id: Long, name: String) {
         dao.renameProfile(id, name, System.currentTimeMillis())
+        // The binding carries the name for display, so it moves with the rename.
+        dao.renameTagBinding(id, name)
+    }
 
     suspend fun allProfilesOnce(): List<SavedProfileEntity> = dao.allProfilesOnce()
 

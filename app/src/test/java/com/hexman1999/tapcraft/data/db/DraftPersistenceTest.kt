@@ -122,7 +122,7 @@ class DraftPersistenceTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, TapCraftDatabase::class.java, name)
-            .addMigrations(TapCraftDatabase.MIGRATION_1_2)
+            .addMigrations(TapCraftDatabase.MIGRATION_1_2, TapCraftDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         try {
@@ -130,6 +130,8 @@ class DraftPersistenceTest {
             assertEquals(1, dao.observeProfiles().first().size)
             assertTrue(dao.loadDraftWriteRecords().isEmpty())
             assertTrue(dao.loadDraftTasks().isEmpty())
+            // The table added in version 3 exists and starts empty on an upgraded database.
+            assertTrue(dao.observeTagBindings().first().isEmpty())
         } finally {
             migrated.close()
             context.deleteDatabase(name)

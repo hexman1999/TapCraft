@@ -189,4 +189,10 @@
     <string name="forget_card">Forget card</string>
     <string name="no_card_read_for_write">No card read yet. Read a card and this screen will show what it holds and whether the message fits.</string>
     <string name="read_the_card">Read the card</string>
+    <string name="link_a_tag">Link a tag</string>
+    <string name="unlink_tag">Unlink this tag</string>
+    <string name="linked_tag_tapped">This tag is linked to a profile</string>
+    <string name="linked_tag_message">This tag is linked to "%1$s" (%2$s). Load it?</string>
+    <string name="load_profile">Load profile</string>
+    <string name="not_now">Not now</string>
 </resources>

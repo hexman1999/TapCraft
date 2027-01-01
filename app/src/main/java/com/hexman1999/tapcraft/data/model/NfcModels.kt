@@ -207,6 +207,7 @@ enum class NfcSessionMode {
     READ,
     WRITE_RECORDS,
     WRITE_TARGET,
+    BIND_TAG,
     WRITE_TASKS,
     COPY_SOURCE,
     COPY_TARGET,

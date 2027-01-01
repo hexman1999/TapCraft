@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Sensors
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
+import com.hexman1999.tapcraft.data.db.TagBindingEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
 import com.hexman1999.tapcraft.data.model.MifareCard
@@ -104,6 +106,9 @@ fun ToolsScreen(
     onLoadProfile: (SavedProfileEntity) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onRenameProfile: (Long, String) -> Unit,
+    tagBindings: List<TagBindingEntity>,
+    onBindProfile: (SavedProfileEntity) -> Unit,
+    onUnbindTag: (String) -> Unit,
     onSetTaskDelay: (Int) -> Unit,
     onSetTaskStopOnError: (Boolean) -> Unit,
     onRunProfile: (SavedProfileEntity) -> Unit,
@@ -594,10 +599,35 @@ fun ToolsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(profile.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${if (profile.kind == "WRITE") "Write" else "Tasks"} · ${profile.itemCount} item(s) · ${profile.byteSize} B",
+                                buildString {
+                                    append(if (profile.kind == "WRITE") "Write" else "Tasks")
+                                    append(" · ${profile.itemCount} item(s) · ${profile.byteSize} B")
+                                    tagBindings.firstOrNull { it.profileId == profile.id }?.let {
+                                        append(" · tag ${it.uidHex}")
+                                    }
+                                },
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        val binding = tagBindings.firstOrNull { it.profileId == profile.id }
+                        if (binding != null) {
+                            IconButton(onClick = { onUnbindTag(binding.uidHex) }) {
+                                Icon(
+                                    Icons.Rounded.Nfc,
+                                    contentDescription = stringResource(R.string.unlink_tag),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = { onBindProfile(profile) }) {
+                                Icon(
+                                    Icons.Rounded.Nfc,
+                                    contentDescription = stringResource(R.string.link_a_tag),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         if (profile.kind == "TASK") {
                             IconButton(onClick = { onRunProfile(profile) }) {

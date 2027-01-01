@@ -21,6 +21,7 @@ import com.hexman1999.tapcraft.data.codec.NdefCodec
 import com.hexman1999.tapcraft.data.codec.ProfileArchive
 import com.hexman1999.tapcraft.data.codec.TaskPayloadValidator
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
+import com.hexman1999.tapcraft.data.db.TagBindingEntity
 import com.hexman1999.tapcraft.data.model.AutomationTask
 import com.hexman1999.tapcraft.data.model.NfcHardwareStatus
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
@@ -95,6 +96,19 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _hardwareStatus = MutableStateFlow(NfcHardwareStatus.UNAVAILABLE)
     val hardwareStatus: StateFlow<NfcHardwareStatus> = _hardwareStatus.asStateFlow()
+
+    private var pendingBindProfile: SavedProfileEntity? = null
+    private var pendingBindProfileName: String? = null
+
+    val tagBindings: StateFlow<List<TagBindingEntity>> = repository.tagBindings.stateIn(
+        viewModelScope,
+        kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+        emptyList()
+    )
+
+    /** A profile whose tag was just tapped, waiting for the user to say yes. */
+    private val _boundProfilePrompt = MutableStateFlow<SavedProfileEntity?>(null)
+    val boundProfilePrompt: StateFlow<SavedProfileEntity?> = _boundProfilePrompt.asStateFlow()
 
     private val _writeTarget = MutableStateFlow<ScannedTagInfo?>(null)
     /** The card the Write screen has read: its capacity and what is already on it. */
@@ -202,6 +216,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.READ -> "Ready to Read" to "Hold your device near an NFC tag"
             NfcSessionMode.WRITE_RECORDS -> "Ready to Write" to "${NdefCodec.estimateMessageByteSize(_writeRecords.value)} bytes queued · Tap a writable tag"
             NfcSessionMode.WRITE_TARGET -> "Write target" to "Tap the card you will write to, so its real capacity is known"
+            NfcSessionMode.BIND_TAG -> "Link a tag" to "Tap the tag you want to link to \"${pendingBindProfileName ?: "a profile"}\""
             NfcSessionMode.WRITE_TASKS -> "Write Task Stack" to "${_automationTasks.value.count { it.enabled }} tasks · Tap a writable tag"
             NfcSessionMode.COPY_SOURCE -> "Step 1: Read Source Tag" to "Tap the tag you want to clone"
             NfcSessionMode.COPY_TARGET -> "Step 2: Write Target Tag" to "Tap the blank destination tag"
@@ -258,10 +273,35 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         isSuccess = true,
                         statusText = "${info.tagType} read · ${info.records.size} record(s)"
                     )
+                    // A tag the user linked to a profile offers that profile instead of running
+                    // anything on its own.
+                    viewModelScope.launch {
+                        val binding = repository.bindingFor(info.uidHex)
+                        if (binding != null) {
+                            allProfiles.value.firstOrNull { it.id == binding.profileId }
+                                ?.let { _boundProfilePrompt.value = it }
+                        }
+                    }
                     if (preferences.value.autoOpenUrl) {
                         info.records.firstOrNull { !it.actionableUri.isNullOrBlank() }?.actionableUri?.let {
                             _openUrlEvents.emit(it)
                         }
+                    }
+                }
+                NfcSessionMode.BIND_TAG -> {
+                    val profile = pendingBindProfile
+                    pendingBindProfile = null
+                    pendingBindProfileName = null
+                    if (profile == null) {
+                        dismissSession()
+                    } else {
+                        val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
+                        viewModelScope.launch {
+                            repository.bindTag(uid, profile)
+                            _snackbarEvents.emit("\"${profile.name}\" is now linked to tag $uid")
+                        }
+                        playFeedback(success = true)
+                        dismissSession()
                     }
                 }
                 NfcSessionMode.WRITE_TARGET -> {
@@ -614,6 +654,31 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         startSession(NfcSessionMode.WRITE_RECORDS)
+    }
+
+    /** Arms a link: the next tag tapped is remembered as this profile's tag. */
+    fun bindProfileToTag(profile: SavedProfileEntity) {
+        pendingBindProfile = profile
+        pendingBindProfileName = profile.name
+        startSession(NfcSessionMode.BIND_TAG)
+    }
+
+    fun unbindTag(uidHex: String) {
+        viewModelScope.launch {
+            repository.unbindTag(uidHex)
+            _snackbarEvents.emit("Tag $uidHex is no longer linked")
+        }
+    }
+
+    fun dismissBoundProfilePrompt() {
+        _boundProfilePrompt.value = null
+    }
+
+    /** Loads the profile a tapped tag is linked to, and closes the prompt. */
+    fun loadBoundProfile() {
+        val profile = _boundProfilePrompt.value ?: return
+        _boundProfilePrompt.value = null
+        loadProfile(profile)
     }
 
     /** Arms a read of the card the user intends to write to. */

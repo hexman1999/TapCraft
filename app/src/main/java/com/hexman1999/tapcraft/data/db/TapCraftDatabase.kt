@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScanHistoryEntity::class,
         SavedProfileEntity::class,
         DraftWriteRecordEntity::class,
-        DraftTaskEntity::class
+        DraftTaskEntity::class,
+        TagBindingEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class TapCraftDatabase : RoomDatabase() {
@@ -45,6 +46,21 @@ abstract class TapCraftDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the tag bindings table. Scans, profiles and drafts are untouched, so upgrading
+         * cannot lose a user's history or their unsaved work.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tag_bindings` (" +
+                        "`uidHex` TEXT NOT NULL, `profileId` INTEGER NOT NULL, " +
+                        "`profileName` TEXT NOT NULL, `boundAtMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`uidHex`))"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: TapCraftDatabase? = null
 
@@ -55,7 +71,7 @@ abstract class TapCraftDatabase : RoomDatabase() {
                     TapCraftDatabase::class.java,
                     "tapcraft_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

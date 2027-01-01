@@ -32,3 +32,15 @@ data class SavedProfileEntity(
     val itemCount: Int,
     val updatedAtMs: Long = System.currentTimeMillis()
 )
+
+/**
+ * A tag the user has tied to a saved profile. The UID is the card's own identity, and the profile
+ * name is copied in so the screen can say what a tag is bound to without a join.
+ */
+@Entity(tableName = "tag_bindings")
+data class TagBindingEntity(
+    @PrimaryKey val uidHex: String,
+    val profileId: Long,
+    val profileName: String,
+    val boundAtMs: Long = System.currentTimeMillis()
+)
