@@ -309,8 +309,26 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                 }
-                NfcSessionMode.ERASE -> handleOpResult(NfcHardwareEngine.eraseTag(tag))
-                NfcSessionMode.FORMAT -> handleOpResult(NfcHardwareEngine.formatTag(tag))
+                // Single-tag erase and format end with the tag: the session closes instead of
+                // staying armed for the next card.
+                NfcSessionMode.ERASE, NfcSessionMode.FORMAT -> {
+                    val isErase = mode == NfcSessionMode.ERASE
+                    val result = if (isErase) NfcHardwareEngine.eraseTag(tag) else NfcHardwareEngine.formatTag(tag)
+                    when (result) {
+                        is NfcOperationResult.Success -> {
+                            playFeedback(success = true)
+                            dismissSession()
+                            _snackbarEvents.emit(
+                                if (isErase) "Tag erased. Nothing else will be erased."
+                                else "Tag formatted. Nothing else will be formatted."
+                            )
+                        }
+                        is NfcOperationResult.Error -> {
+                            playFeedback(success = false)
+                            _overlayState.value = current.copy(isSuccess = false, statusText = result.message)
+                        }
+                    }
+                }
                 NfcSessionMode.BULK_ERASE, NfcSessionMode.BULK_FORMAT -> {
                     val isErase = mode == NfcSessionMode.BULK_ERASE
                     val result = if (isErase) NfcHardwareEngine.eraseTag(tag) else NfcHardwareEngine.formatTag(tag)

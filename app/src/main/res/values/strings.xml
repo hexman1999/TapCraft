@@ -163,4 +163,7 @@
     <string name="tag_details">Tag Details</string>
     <string name="recent_tags">Recent Tags</string>
     <string name="back">Back</string>
+    <string name="keep_going_with_next_tags">Keep going with the next tags</string>
+    <string name="keep_going_hint">The sheet stays open and every tag you tap after this one is processed too.</string>
+    <string name="format_action">Format</string>
 </resources>

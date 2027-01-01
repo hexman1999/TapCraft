@@ -109,6 +109,7 @@ fun ToolsScreen(
 ) {
     var showLockConfirm by remember { mutableStateOf(false) }
     var pendingTagWipe by remember { mutableStateOf<NfcSessionMode?>(null) }
+    var keepGoing by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var pendingProfileDelete by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var showPasswordDialog by remember { mutableStateOf<Boolean?>(null) } // true=set, false=remove
@@ -207,7 +208,7 @@ fun ToolsScreen(
                         icon = Icons.Rounded.CleaningServices,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { pendingTagWipe = NfcSessionMode.ERASE },
+                        onClick = { keepGoing = false; pendingTagWipe = NfcSessionMode.ERASE },
                         modifier = Modifier.weight(1f)
                     )
                     ToolBentoTile(
@@ -216,32 +217,8 @@ fun ToolsScreen(
                         icon = Icons.Rounded.FormatClear,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { pendingTagWipe = NfcSessionMode.FORMAT },
+                        onClick = { keepGoing = false; pendingTagWipe = NfcSessionMode.FORMAT },
                         modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ToolBentoTile(
-                        title = stringResource(R.string.bulk_erase),
-                        subtitle = stringResource(R.string.bulk_erase_subtitle),
-                        icon = Icons.Rounded.LayersClear,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { pendingTagWipe = NfcSessionMode.BULK_ERASE },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_bulk_erase")
-                    )
-                    ToolBentoTile(
-                        title = stringResource(R.string.bulk_format),
-                        subtitle = stringResource(R.string.bulk_format_subtitle),
-                        icon = Icons.Rounded.FormatClear,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { pendingTagWipe = NfcSessionMode.BULK_FORMAT },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_bulk_format")
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -521,21 +498,60 @@ fun ToolsScreen(
     }
 
     pendingTagWipe?.let { mode ->
-        val (titleRes, messageRes) = when (mode) {
-            NfcSessionMode.BULK_ERASE -> R.string.confirm_bulk_erase_title to R.string.confirm_bulk_erase_message
-            NfcSessionMode.BULK_FORMAT -> R.string.confirm_bulk_format_title to R.string.confirm_bulk_format_message
-            NfcSessionMode.FORMAT -> R.string.confirm_format_title to R.string.confirm_format_message
-            else -> R.string.confirm_erase_title to R.string.confirm_erase_message
-        }
-        ConfirmDestructiveDialog(
-            title = stringResource(titleRes),
-            message = stringResource(messageRes),
-            confirmLabel = stringResource(R.string.erase_anyway),
-            onConfirm = {
-                pendingTagWipe = null
-                onStartToolSession(mode, null, null, null)
+        val isErase = mode == NfcSessionMode.ERASE || mode == NfcSessionMode.BULK_ERASE
+        AlertDialog(
+            onDismissRequest = { pendingTagWipe = null },
+            title = {
+                Text(
+                    stringResource(if (isErase) R.string.confirm_erase_title else R.string.confirm_format_title),
+                    style = MaterialTheme.typography.headlineSmall
+                )
             },
-            onDismiss = { pendingTagWipe = null }
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(if (isErase) R.string.confirm_erase_message else R.string.confirm_format_message),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            stringResource(R.string.keep_going_with_next_tags),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = keepGoing, onCheckedChange = { keepGoing = it })
+                    }
+                    if (keepGoing) {
+                        Text(
+                            stringResource(R.string.keep_going_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val single = if (isErase) NfcSessionMode.ERASE else NfcSessionMode.FORMAT
+                        val bulk = if (isErase) NfcSessionMode.BULK_ERASE else NfcSessionMode.BULK_FORMAT
+                        val chosen = if (keepGoing) bulk else single
+                        pendingTagWipe = null
+                        onStartToolSession(chosen, null, null, null)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(stringResource(if (isErase) R.string.erase_anyway else R.string.format_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTagWipe = null }) { Text(stringResource(R.string.cancel)) }
+            }
         )
     }
 
