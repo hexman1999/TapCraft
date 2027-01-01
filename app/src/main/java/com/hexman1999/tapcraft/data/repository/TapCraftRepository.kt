@@ -1,10 +1,14 @@
 package com.hexman1999.tapcraft.data.repository
 
 import com.hexman1999.tapcraft.data.codec.NdefCodec
+import com.hexman1999.tapcraft.data.db.DraftTaskEntity
+import com.hexman1999.tapcraft.data.db.DraftWriteRecordEntity
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.db.ScanHistoryEntity
 import com.hexman1999.tapcraft.data.db.TapCraftDao
 import com.hexman1999.tapcraft.data.model.AutomationTask
+import com.hexman1999.tapcraft.data.model.RecordType
+import com.hexman1999.tapcraft.data.model.TaskType
 import com.hexman1999.tapcraft.data.model.ScannedTagInfo
 import com.hexman1999.tapcraft.data.model.WriteRecord
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +55,66 @@ class TapCraftRepository(private val dao: TapCraftDao) {
     }
 
     suspend fun deleteProfile(id: Long) = dao.deleteProfileById(id)
+
+    // Drafts: the in-progress write queue and task stack.
+
+    suspend fun loadDraftWriteRecords(): List<WriteRecord> =
+        dao.loadDraftWriteRecords().map { it.toDomain() }
+
+    suspend fun saveDraftWriteRecords(records: List<WriteRecord>) =
+        dao.replaceDraftWriteRecords(records.map { it.toDraftEntity() })
+
+    suspend fun loadDraftTasks(): List<AutomationTask> =
+        dao.loadDraftTasks().map { it.toDomain() }
+
+    suspend fun saveDraftTasks(tasks: List<AutomationTask>) =
+        dao.replaceDraftTasks(tasks.map { it.toDraftEntity() })
+
+    private fun DraftWriteRecordEntity.toDomain(): WriteRecord = WriteRecord(
+        id = id,
+        type = runCatching { RecordType.valueOf(type) }.getOrDefault(RecordType.TEXT),
+        primaryValue = primaryValue,
+        secondaryValue = secondaryValue,
+        extraValue = extraValue,
+        languageCode = languageCode,
+        schemePrefix = schemePrefix,
+        wifiAuth = wifiAuth,
+        wifiHidden = wifiHidden,
+        socialPlatform = socialPlatform,
+        orderIndex = orderIndex
+    )
+
+    private fun WriteRecord.toDraftEntity(): DraftWriteRecordEntity = DraftWriteRecordEntity(
+        id = id,
+        type = type.name,
+        primaryValue = primaryValue,
+        secondaryValue = secondaryValue,
+        extraValue = extraValue,
+        languageCode = languageCode,
+        schemePrefix = schemePrefix,
+        wifiAuth = wifiAuth,
+        wifiHidden = wifiHidden,
+        socialPlatform = socialPlatform,
+        orderIndex = orderIndex
+    )
+
+    private fun DraftTaskEntity.toDomain(): AutomationTask = AutomationTask(
+        id = id,
+        type = runCatching { TaskType.valueOf(type) }.getOrDefault(TaskType.SHOW_ALERT),
+        param1 = param1,
+        param2 = param2,
+        enabled = enabled,
+        orderIndex = orderIndex
+    )
+
+    private fun AutomationTask.toDraftEntity(): DraftTaskEntity = DraftTaskEntity(
+        id = id,
+        type = type.name,
+        param1 = param1,
+        param2 = param2,
+        enabled = enabled,
+        orderIndex = orderIndex
+    )
 
     private fun ScanHistoryEntity.toDomain(): ScannedTagInfo = ScannedTagInfo(
         id = id,
