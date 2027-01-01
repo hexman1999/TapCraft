@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,7 +138,7 @@ fun ReadScreen(
                     subtitle = "${history.size} saved tag(s) on device",
                     trailing = {
                         TextButton(onClick = onClearHistory) {
-                            Text("Clear")
+                            Text(stringResource(R.string.clear))
                         }
                     }
                 )
@@ -178,7 +179,7 @@ private fun ReadHeroCard(
         ) {
             AsyncImage(
                 model = R.drawable.img_nfc_radar_art_1798518954927,
-                contentDescription = "Contactless NFC wave banner",
+                contentDescription = stringResource(R.string.contactless_nfc_wave_banner),
                 placeholder = previewPainter,
                 error = previewPainter,
                 contentScale = ContentScale.Crop,
@@ -216,13 +217,13 @@ private fun ReadHeroCard(
 
                 Column(modifier = Modifier.fillMaxWidth(0.76f)) {
                     Text(
-                        text = "Inspect any\nNFC tag",
+                        text = stringResource(R.string.inspect_any_nnfc_tag),
                         style = MaterialTheme.typography.headlineLarge,
                         color = Color.White
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Chip UID, technologies, memory map & decoded NDEF payloads.",
+                        text = stringResource(R.string.chip_uid_technologies_memory_map_decoded_ndef_pa),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.82f)
                     )
@@ -246,7 +247,7 @@ private fun ReadHeroCard(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Tap to Scan",
+                            text = stringResource(R.string.tap_to_scan),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -352,7 +353,7 @@ private fun ActiveTagInspectorCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Serial Number (UID)",
+                            text = stringResource(R.string.serial_number_uid),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -368,7 +369,7 @@ private fun ActiveTagInspectorCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy serial number",
+                            contentDescription = stringResource(R.string.copy_serial_number),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -382,9 +383,9 @@ private fun ActiveTagInspectorCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SpecTile(label = "ATQA", value = tag.atqaHex, modifier = Modifier.weight(1f))
-                SpecTile(label = "SAK", value = tag.sakHex, modifier = Modifier.weight(1f))
-                SpecTile(label = "Max Tx", value = "${tag.maxTransceive} B", modifier = Modifier.weight(1f))
+                SpecTile(label = stringResource(R.string.atqa), value = tag.atqaHex, modifier = Modifier.weight(1f))
+                SpecTile(label = stringResource(R.string.sak), value = tag.sakHex, modifier = Modifier.weight(1f))
+                SpecTile(label = stringResource(R.string.max_tx), value = "${tag.maxTransceive} B", modifier = Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(14.dp))
@@ -427,7 +428,7 @@ private fun ActiveTagInspectorCard(
                 ) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Edit in Write")
+                    Text(stringResource(R.string.edit_in_write))
                 }
                 FilledTonalButton(
                     onClick = {
@@ -441,7 +442,7 @@ private fun ActiveTagInspectorCard(
                     },
                     shape = RoundedCornerShape(50)
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Share tag info", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_tag_info), modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -528,11 +529,11 @@ private fun ParsedRecordCard(
                 Row {
                     if (!record.actionableUri.isNullOrBlank()) {
                         IconButton(onClick = { onOpenUri(record.actionableUri) }) {
-                            Icon(Icons.Rounded.OpenInNew, contentDescription = "Open link", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = stringResource(R.string.open_link), modifier = Modifier.size(20.dp))
                         }
                     }
                     IconButton(onClick = onCopy) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy payload", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.copy_payload), modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -551,7 +552,7 @@ private fun ParsedRecordCard(
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Run Automation Stack")
+                    Text(stringResource(R.string.run_automation_stack))
                 }
             }
             if (record.payloadHex.isNotBlank()) {
@@ -622,7 +623,7 @@ private fun HistoryTagCard(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete scan",
+                    contentDescription = stringResource(R.string.delete_scan),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )

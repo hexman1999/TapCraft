@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -73,6 +74,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.codec.NdefCodec
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.ui.components.NfcScanModalSheet
@@ -287,7 +289,7 @@ private fun TapCraftAppRoot(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Sensors,
-                                contentDescription = "Scan NFC tag",
+                                contentDescription = stringResource(R.string.scan_nfc_tag),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -453,7 +455,7 @@ private fun TapCraftAppRoot(
     pendingTasks?.let { pending ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissPendingTaskStack() },
-            title = { Text("Run the tasks from this tag?") },
+            title = { Text(stringResource(R.string.run_the_tasks_from_this_tag)) },
             text = {
                 Column(
                     modifier = Modifier
@@ -461,7 +463,7 @@ private fun TapCraftAppRoot(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        "This tag carries an automation stack. Nothing has run yet.",
+                        stringResource(R.string.this_tag_carries_an_automation_stack_nothing_has),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(10.dp))
@@ -492,10 +494,10 @@ private fun TapCraftAppRoot(
                 TextButton(
                     onClick = { viewModel.runPendingTaskStack() },
                     modifier = Modifier.testTag("run_tag_tasks_button")
-                ) { Text("Run once") }
+                ) { Text(stringResource(R.string.run_once)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissPendingTaskStack() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissPendingTaskStack() }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

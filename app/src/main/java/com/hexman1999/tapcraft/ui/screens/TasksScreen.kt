@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,7 +124,7 @@ fun TasksScreen(
                             IconButton(onClick = { showSaveDialog = true }) {
                                 Icon(
                                     Icons.Rounded.BookmarkAdd,
-                                    contentDescription = "Save task stack",
+                                    contentDescription = stringResource(R.string.save_task_stack),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
@@ -144,7 +145,7 @@ fun TasksScreen(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Run Now")
+                            Text(stringResource(R.string.run_now))
                         }
                         FilledTonalButton(
                             onClick = onWriteTasksToTag,
@@ -157,7 +158,7 @@ fun TasksScreen(
                         ) {
                             Icon(Icons.Rounded.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Write Tag")
+                            Text(stringResource(R.string.write_tag))
                         }
                         FilledTonalButton(
                             onClick = { showTaskPicker = true },
@@ -167,7 +168,7 @@ fun TasksScreen(
                                 .height(48.dp)
                                 .testTag("add_task_button")
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Add task")
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_task))
                         }
                     }
                 }
@@ -188,7 +189,7 @@ fun TasksScreen(
                 ) {
                     Icon(Icons.Rounded.Workspaces, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Focus Desk")
+                    Text(stringResource(R.string.focus_desk))
                 }
                 FilledTonalButton(
                     onClick = { onLoadPreset("NIGHT_TASKS") },
@@ -198,7 +199,7 @@ fun TasksScreen(
                 ) {
                     Icon(Icons.Rounded.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Night Stand")
+                    Text(stringResource(R.string.night_stand))
                 }
             }
         }
@@ -223,7 +224,7 @@ fun TasksScreen(
                                 tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Last Execution Log", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.last_execution_log), style = MaterialTheme.typography.titleSmall)
                         }
                         executionLogs.forEach { line ->
                             Text(
@@ -253,7 +254,7 @@ fun TasksScreen(
                     title = "Automation Sequence",
                     subtitle = "Runs top to bottom when tapped",
                     trailing = {
-                        TextButton(onClick = onClearAll) { Text("Clear") }
+                        TextButton(onClick = onClearAll) { Text(stringResource(R.string.clear)) }
                     }
                 )
             }
@@ -281,7 +282,7 @@ fun TasksScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Dynamic Task Variables",
+                        text = stringResource(R.string.dynamic_task_variables),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -408,18 +409,18 @@ private fun TaskItemCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Edit task", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_task), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.move_up), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.move_down), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete task",
+                        contentDescription = stringResource(R.string.delete_task),
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
@@ -446,10 +447,10 @@ private fun AddTaskTypeSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                Text("Add Automation Task", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.add_automation_task), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Choose from 24 policy-safe Android actions",
+                    stringResource(R.string.choose_from_24_policy_safe_android_actions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -561,7 +562,7 @@ private fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
                 Button(
                     onClick = { onSave(initial.copy(param1 = param1.trim(), param2 = param2.trim())) },
@@ -571,7 +572,7 @@ private fun TaskEditorSheet(
                         .height(48.dp)
                         .testTag("task_save_button")
                 ) {
-                    Text("Save Task")
+                    Text(stringResource(R.string.save_task))
                 }
             }
         }

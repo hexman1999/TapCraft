@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.db.SavedProfileEntity
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RawCommandLog
@@ -208,7 +210,7 @@ fun ToolsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Save any Write payload or Task stack to reuse it across tags from here.",
+                        text = stringResource(R.string.save_any_write_payload_or_task_stack_to_reuse_it),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
@@ -254,7 +256,7 @@ fun ToolsScreen(
                             )
                         }
                         IconButton(onClick = { onDeleteProfile(profile.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete profile", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_profile), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -275,7 +277,7 @@ fun ToolsScreen(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        Text("Theme Mode", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.titleSmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark").forEach { (key, label) ->
@@ -294,7 +296,7 @@ fun ToolsScreen(
                         onClick = onClearHistory,
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("Clear Scan History")
+                        Text(stringResource(R.string.clear_scan_history))
                     }
                 }
             }
@@ -305,9 +307,9 @@ fun ToolsScreen(
         AlertDialog(
             onDismissRequest = { showLockConfirm = false },
             icon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Lock Tag Permanently?") },
+            title = { Text(stringResource(R.string.lock_tag_permanently)) },
             text = {
-                Text("Making an NFC tag Read-Only is irreversible. Once locked, nobody can ever edit or erase its data again.")
+                Text(stringResource(R.string.making_an_nfc_tag_read_only_is_irreversible_once))
             },
             confirmButton = {
                 Button(
@@ -317,9 +319,9 @@ fun ToolsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(50)
-                ) { Text("Proceed to Lock") }
+                ) { Text(stringResource(R.string.proceed_to_lock)) }
             },
-            dismissButton = { TextButton(onClick = { showLockConfirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showLockConfirm = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -331,14 +333,14 @@ fun ToolsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Uses 4-character password auth on NTAG213/215/216 tags. Keep it safe—forgetting it permanently blocks writes.",
+                        stringResource(R.string.uses_4_character_password_auth_on_ntag213_215_21),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = pwd,
                         onValueChange = { if (it.length <= 4) pwd = it },
-                        label = { Text("4-char password") },
+                        label = { Text(stringResource(R.string.n_4_char_password)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -359,7 +361,7 @@ fun ToolsScreen(
                     shape = RoundedCornerShape(50)
                 ) { Text(if (isSetting) "Arm & Tap Tag" else "Unlock Tag") }
             },
-            dismissButton = { TextButton(onClick = { showPasswordDialog = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showPasswordDialog = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -449,9 +451,9 @@ private fun RawCommandSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Advanced NFC Command", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.advanced_nfc_command), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Send raw transceive bytes (e.g. 30 04 to read NTAG page 4, or ISO 7816 APDU).",
+                stringResource(R.string.send_raw_transceive_bytes_e_g_30_04_to_read_ntag),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -463,7 +465,7 @@ private fun RawCommandSheet(
             OutlinedTextField(
                 value = hex,
                 onValueChange = { hex = it.uppercase() },
-                label = { Text("Command Hex Bytes") },
+                label = { Text(stringResource(R.string.command_hex_bytes)) },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth()
@@ -479,10 +481,10 @@ private fun RawCommandSheet(
                 ) {
                     Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Arm & Send")
+                    Text(stringResource(R.string.arm_send))
                 }
                 if (logs.isNotEmpty()) {
-                    TextButton(onClick = onClearLogs) { Text("Clear Log") }
+                    TextButton(onClick = onClearLogs) { Text(stringResource(R.string.clear_log)) }
                 }
             }
             if (logs.isNotEmpty()) {

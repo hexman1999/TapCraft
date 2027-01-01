@@ -75,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.model.NfcHardwareStatus
 import com.hexman1999.tapcraft.data.model.NfcSessionMode
 import com.hexman1999.tapcraft.data.model.RecordType
@@ -246,7 +248,7 @@ fun TagMemoryProgressBar(
     val animatedFraction by animateFloatAsState(
         targetValue = fraction,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 260f),
-        label = "memBar"
+        label = stringResource(R.string.membar)
     )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val barColor by animateColorAsState(
@@ -255,7 +257,7 @@ fun TagMemoryProgressBar(
             fraction > 0.7f -> MaterialTheme.colorScheme.tertiary
             else -> MaterialTheme.colorScheme.secondary
         },
-        label = "memBarColor"
+        label = stringResource(R.string.membarcolor)
     )
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -264,7 +266,7 @@ fun TagMemoryProgressBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Memory Usage",
+                text = stringResource(R.string.memory_usage),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -481,7 +483,7 @@ fun NfcScanModalSheet(
                         )
                         if (hardwareStatus == NfcHardwareStatus.DISABLED) {
                             TextButton(onClick = onOpenSettings) {
-                                Text("Enable")
+                                Text(stringResource(R.string.enable))
                             }
                         }
                     }
@@ -516,18 +518,18 @@ private fun AnimatedRfRadar(
     secondaryColor: Color,
     errorColor: Color
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "rfPulse")
+    val infiniteTransition = rememberInfiniteTransition(label = stringResource(R.string.rfpulse))
     val pulse1 by infiniteTransition.animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Restart),
-        label = "pulse1"
+        label = stringResource(R.string.pulse1)
     )
     val pulse2 by infiniteTransition.animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1800, delayMillis = 600, easing = LinearEasing), RepeatMode.Restart),
-        label = "pulse2"
+        label = stringResource(R.string.pulse2)
     )
 
     val centerColor = when (isSuccess) {
@@ -573,7 +575,7 @@ private fun AnimatedRfRadar(
                                 false -> Icons.Rounded.ErrorOutline
                                 null -> Icons.Rounded.Nfc
                             },
-                            contentDescription = "NFC status",
+                            contentDescription = stringResource(R.string.nfc_status),
                             tint = Color.White,
                             modifier = Modifier.size(34.dp)
                         )
@@ -599,7 +601,7 @@ fun SaveProfileDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Profile name") },
+                label = { Text(stringResource(R.string.profile_name)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
@@ -614,11 +616,11 @@ fun SaveProfileDialog(
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.testTag("save_profile_confirm_button")
             ) {
-                Text("Save")
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

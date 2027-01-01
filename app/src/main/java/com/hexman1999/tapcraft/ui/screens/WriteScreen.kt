@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hexman1999.tapcraft.R
 import com.hexman1999.tapcraft.data.codec.NdefCodec
 import com.hexman1999.tapcraft.data.model.RecordCategory
 import com.hexman1999.tapcraft.data.model.RecordType
@@ -128,31 +130,31 @@ fun WriteScreen(
                             IconButton(onClick = { showMoreMenu = true }) {
                                 Icon(
                                     Icons.Rounded.MoreVert,
-                                    contentDescription = "More write options",
+                                    contentDescription = stringResource(R.string.more_write_options),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                             DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Save as Profile") },
+                                    text = { Text(stringResource(R.string.save_as_profile)) },
                                     leadingIcon = { Icon(Icons.Rounded.BookmarkAdd, null) },
                                     enabled = records.isNotEmpty(),
                                     onClick = { showMoreMenu = false; showSaveDialog = true }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Export JSON") },
+                                    text = { Text(stringResource(R.string.export_json)) },
                                     leadingIcon = { Icon(Icons.Rounded.Upload, null) },
                                     enabled = records.isNotEmpty(),
                                     onClick = { showMoreMenu = false; onExportJson() }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Import JSON") },
+                                    text = { Text(stringResource(R.string.import_json)) },
                                     leadingIcon = { Icon(Icons.Rounded.Download, null) },
                                     onClick = { showMoreMenu = false; onImportJson() }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Clear All Records") },
+                                    text = { Text(stringResource(R.string.clear_all_records)) },
                                     leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
                                     enabled = records.isNotEmpty(),
                                     onClick = { showMoreMenu = false; onClearAll() }
@@ -186,7 +188,7 @@ fun WriteScreen(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add")
+                            Text(stringResource(R.string.add))
                         }
                     }
                 }
@@ -207,7 +209,7 @@ fun WriteScreen(
                 ) {
                     Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Wi-Fi Preset")
+                    Text(stringResource(R.string.wi_fi_preset))
                 }
                 FilledTonalButton(
                     onClick = { onLoadPreset("CONTACT") },
@@ -217,7 +219,7 @@ fun WriteScreen(
                 ) {
                     Icon(Icons.Rounded.ContactPhone, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("vCard Preset")
+                    Text(stringResource(R.string.vcard_preset))
                 }
             }
         }
@@ -238,7 +240,7 @@ fun WriteScreen(
                     subtitle = "${records.size} NDEF record(s) · reorder or edit before writing",
                     trailing = {
                         TextButton(onClick = { showSaveDialog = true }) {
-                            Text("Save")
+                            Text(stringResource(R.string.save))
                         }
                     }
                 )
@@ -346,7 +348,7 @@ private fun WriteRecordCard(
                     )
                 }
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Edit record", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_record), modifier = Modifier.size(20.dp))
                 }
             }
             Row(
@@ -355,18 +357,18 @@ private fun WriteRecordCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.move_up), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.move_down), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onDuplicate) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.duplicate), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete record",
+                        contentDescription = stringResource(R.string.delete_record),
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
@@ -395,13 +397,13 @@ private fun AddRecordTypeSheet(
         ) {
             item {
                 Text(
-                    text = "Add NDEF Record",
+                    text = stringResource(R.string.add_ndef_record),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "19 NFC Forum & utility record encoders",
+                    text = stringResource(R.string.n_19_nfc_forum_utility_record_encoders),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -604,8 +606,7 @@ private fun RecordEditorSheet(
 
             if (initial.type == RecordType.WIFI) {
                 Text(
-                    "Wi-Fi Simple Configuration has no hidden-network flag: the SSID is written " +
-                        "into the tag whether the network broadcasts it or not, so this only labels the record.",
+                    stringResource(R.string.wifi_hidden_network_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -623,7 +624,7 @@ private fun RecordEditorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Hidden network (label only)", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.hidden_network_label_only), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = wifiHidden, onCheckedChange = { wifiHidden = it })
                 }
             }
@@ -638,7 +639,7 @@ private fun RecordEditorSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
                 Button(
                     onClick = {
@@ -662,7 +663,7 @@ private fun RecordEditorSheet(
                         .height(48.dp)
                         .testTag("record_save_button")
                 ) {
-                    Text("Save Record")
+                    Text(stringResource(R.string.save_record))
                 }
             }
         }
