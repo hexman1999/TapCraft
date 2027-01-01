@@ -547,6 +547,7 @@ private fun TapCraftAppRoot(
                                 onClearTagProtection = { viewModel.clearTagProtection() },
                                 onStartMifareDiagnostic = { viewModel.startMifareDiagnostic() },
                                 onRepairMifareSector = { viewModel.repairMifareSector(it) },
+                                onProbeMifareKey = { sector, password -> viewModel.probeMifareSectorKey(sector, password) },
                                 onClearMifareRepair = { viewModel.clearMifareRepair() },
                                 onExportProfiles = { exportProfilesLauncher.launch("tapcraft-profiles.json") },
                                 onImportProfiles = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },

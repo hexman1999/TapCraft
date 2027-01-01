@@ -121,6 +121,7 @@ fun ToolsScreen(
     onClearTagProtection: () -> Unit,
     onStartMifareDiagnostic: () -> Unit,
     onRepairMifareSector: (Int) -> Unit,
+    onProbeMifareKey: (Int, String) -> Unit,
     onClearMifareRepair: () -> Unit,
     onImportProfiles: () -> Unit,
     onClearRawLogs: () -> Unit,
@@ -138,6 +139,7 @@ fun ToolsScreen(
     var confirmClearHistory by remember { mutableStateOf(false) }
     var pendingProfileDelete by remember { mutableStateOf<SavedProfileEntity?>(null) }
     var pendingProfileRename by remember { mutableStateOf<SavedProfileEntity?>(null) }
+    var probeSector by remember { mutableStateOf<Int?>(null) }
     var showPasswordDialog by remember { mutableStateOf<Boolean?>(null) } // true=set, false=remove
     var showRawConsole by remember { mutableStateOf(false) }
 
@@ -537,6 +539,11 @@ fun ToolsScreen(
                                 onClick = { onRepairMifareSector(sector.sector) },
                                 modifier = Modifier.testTag("repair_sector_${sector.sector}")
                             ) { Text(stringResource(R.string.repair_sector)) }
+                        } else {
+                            TextButton(
+                                onClick = { probeSector = sector.sector },
+                                modifier = Modifier.testTag("probe_sector_${sector.sector}")
+                            ) { Text(stringResource(R.string.try_key)) }
                         }
                     }
                 }
@@ -823,6 +830,40 @@ fun ToolsScreen(
                 onClearHistory()
             },
             onDismiss = { confirmClearHistory = false }
+        )
+    }
+
+    probeSector?.let { sector ->
+        var password by remember(sector) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { probeSector = null },
+            title = { Text(stringResource(R.string.try_key_title, sector)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.try_key_explainer),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.password)) },
+                        modifier = Modifier.testTag("probe_password_field")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val typed = password
+                        probeSector = null
+                        onProbeMifareKey(sector, typed)
+                    },
+                    modifier = Modifier.testTag("probe_confirm")
+                ) { Text(stringResource(R.string.try_the_key)) }
+            },
+            dismissButton = { TextButton(onClick = { probeSector = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 

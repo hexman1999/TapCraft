@@ -25,6 +25,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_OPEN_URL = booleanPreferencesKey("auto_open_url")
         val TASK_DELAY_MS = intPreferencesKey("task_delay_ms")
         val TASK_STOP_ON_ERROR = booleanPreferencesKey("task_stop_on_error")
+        val MIFARE_KEY_ENCODING = stringPreferencesKey("mifare_key_encoding")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -61,6 +62,11 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setTaskDelayMs(delayMs: Int) {
         context.dataStore.edit { it[Keys.TASK_DELAY_MS] = TaskStackOptions.clampDelay(delayMs) }
+    }
+
+    /** How a typed password became six key bytes on the last card that answered, once we know. */
+    suspend fun setMifareKeyEncoding(label: String) {
+        context.dataStore.edit { it[Keys.MIFARE_KEY_ENCODING] = label }
     }
 
     suspend fun setTaskStopOnError(enabled: Boolean) {

@@ -198,4 +198,9 @@
     <string name="trailer_keys">Key A %1$s · Key B %2$s · GPB %3$02X</string>
     <string name="trailer_block_perm">Block %1$d: C1%2$d C2%3$d C3%4$d · %5$s, %6$s</string>
     <string name="trailer_inconsistent">These access bits contradict their complements: the card treats this trailer as invalid.</string>
+    <string name="try_key">Try key</string>
+    <string name="try_key_title">Try a password on sector %1$d</string>
+    <string name="try_key_explainer">Nothing is written. The password is tried once in each shape it could have been stored in, on Key A and then Key B, and the first one that opens the sector is reported.</string>
+    <string name="password">Password</string>
+    <string name="try_the_key">Try it</string>
 </resources>

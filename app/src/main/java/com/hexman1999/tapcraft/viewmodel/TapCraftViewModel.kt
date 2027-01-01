@@ -40,6 +40,7 @@ import com.hexman1999.tapcraft.nfc.TaskExecutor
 import com.hexman1999.tapcraft.hce.EmulatedNdef
 import com.hexman1999.tapcraft.nfc.MifareClassicReader
 import com.hexman1999.tapcraft.nfc.MifareClassicFormat
+import com.hexman1999.tapcraft.nfc.MifareKeyProbe
 import com.hexman1999.tapcraft.nfc.MifareRepair
 import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
@@ -96,6 +97,9 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
 
     private val _hardwareStatus = MutableStateFlow(NfcHardwareStatus.UNAVAILABLE)
     val hardwareStatus: StateFlow<NfcHardwareStatus> = _hardwareStatus.asStateFlow()
+
+    private var pendingProbeSector: Int? = null
+    private var pendingProbePassword: String? = null
 
     private var pendingBindProfile: SavedProfileEntity? = null
     private var pendingBindProfileName: String? = null
@@ -216,6 +220,7 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             NfcSessionMode.READ -> "Ready to Read" to "Hold your device near an NFC tag"
             NfcSessionMode.WRITE_RECORDS -> "Ready to Write" to "${NdefCodec.estimateMessageByteSize(_writeRecords.value)} bytes queued · Tap a writable tag"
             NfcSessionMode.WRITE_TARGET -> "Write target" to "Tap the card you will write to, so its real capacity is known"
+            NfcSessionMode.MIFARE_PROBE -> "Try the key" to "Tap the card again to try the password on sector ${pendingProbeSector ?: 0}"
             NfcSessionMode.BIND_TAG -> "Link a tag" to "Tap the tag you want to link to \"${pendingBindProfileName ?: "a profile"}\""
             NfcSessionMode.WRITE_TASKS -> "Write Task Stack" to "${_automationTasks.value.count { it.enabled }} tasks · Tap a writable tag"
             NfcSessionMode.COPY_SOURCE -> "Step 1: Read Source Tag" to "Tap the tag you want to clone"
@@ -286,6 +291,40 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         info.records.firstOrNull { !it.actionableUri.isNullOrBlank() }?.actionableUri?.let {
                             _openUrlEvents.emit(it)
                         }
+                    }
+                }
+                NfcSessionMode.MIFARE_PROBE -> {
+                    val sector = pendingProbeSector
+                    val password = pendingProbePassword
+                    pendingProbeSector = null
+                    pendingProbePassword = null
+                    val classic = MifareClassic.get(tag)
+                    if (classic == null) {
+                        _snackbarEvents.emit("That tag is not a MIFARE Classic, so it has no sector keys.")
+                        dismissSession()
+                    } else if (sector == null || password == null) {
+                        dismissSession()
+                    } else {
+                        try {
+                            classic.connect()
+                            val probe = MifareKeyProbe.probe(classic, sector, password)
+                            _mifareRepairResults.value = _mifareRepairResults.value +
+                                MifareRepair.SectorResult(sector, probe.opened != null, probe.message)
+                            probe.opened?.let { opened ->
+                                viewModelScope.launch { prefsRepo.setMifareKeyEncoding(opened.label) }
+                            }
+                            _mifareRepair.value = MifareRepair.diagnose(classic)
+                            playFeedback(success = probe.opened != null)
+                            _overlayState.value = current.copy(
+                                isSuccess = probe.opened != null,
+                                statusText = probe.message
+                            )
+                        } catch (e: Exception) {
+                            _snackbarEvents.emit("The card stopped answering: ${e.message ?: "no response"}")
+                        } finally {
+                            runCatching { classic.close() }
+                        }
+                        dismissSession()
                     }
                 }
                 NfcSessionMode.BIND_TAG -> {
@@ -654,6 +693,16 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
             return
         }
         startSession(NfcSessionMode.WRITE_RECORDS)
+    }
+
+    /**
+     * Tries a typed password against one sector, read-only. Nothing is written: this is how the
+     * encoding another app used is found out rather than assumed.
+     */
+    fun probeMifareSectorKey(sector: Int, password: String) {
+        pendingProbeSector = sector
+        pendingProbePassword = password
+        startSession(NfcSessionMode.MIFARE_PROBE)
     }
 
     /** Arms a link: the next tag tapped is remembered as this profile's tag. */
