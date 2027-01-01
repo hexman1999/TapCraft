@@ -17,7 +17,7 @@ object MifareKeyProbe {
     }
 
     /** A hard cap: a mistyped password gets a few tries, not an unlimited stream of them. */
-    const val MAX_ATTEMPTS = 24
+    const val MAX_ATTEMPTS = 56
 
     private fun padAscii(input: String, pad: Byte): ByteArray {
         val ascii = input.toByteArray(Charsets.UTF_8)
@@ -34,9 +34,75 @@ object MifareKeyProbe {
     }
 
     /**
-     * The readings of a typed password that a card could hold, in the order they are tried. The
-     * order matters: the simplest interpretations first, the ones that need a longer string later.
+     * The readings of a typed password that a card could hold, in the order they are tried.
+     *
+     * A password field is a text box and the card stores bytes, so every plausible transform is
+     * here: the text itself in several paddings and orders, the hashes an app is likely to run it
+     * through, the number it spells, its BCD form, the hex digits read as bytes, and the text
+     * complemented or terminated differently. Whichever one authenticates is reported in hex, so
+     * the transform is learned rather than assumed.
+     *
+     * NFC Tools' author has said publicly that the app uses the first bytes of the MD5 of the
+     * password (it needs four for an NTAG21x), so the MD5 readings come right after the plain text.
      */
+    fun candidates(input: String): List<Candidate> {
+        val clean = input.trim()
+        if (clean.isEmpty()) return emptyList()
+        val ascii = clean.toByteArray(Charsets.UTF_8)
+        val out = ArrayList<Candidate>()
+        out.add(Candidate("characters, padded with 00", padTo6(ascii, 0x00)))
+        out.add(Candidate("characters, padded with FF", padTo6(ascii, 0xFF.toByte())))
+        out.add(Candidate("characters repeated to six bytes", ByteArray(6) { ascii[it % ascii.size] }))
+
+        val md5 = digest("MD5", ascii)
+        out.add(Candidate("first six bytes of the MD5 of the text", md5.copyOf(6)))
+        out.add(Candidate("first four bytes of the MD5, padded with 00", padTo6(md5.copyOf(4), 0x00)))
+        out.add(Candidate("first four bytes of the MD5, padded with FF", padTo6(md5.copyOf(4), 0xFF.toByte())))
+        out.add(Candidate("last six bytes of the MD5 of the text", md5.copyOfRange(md5.size - 6, md5.size)))
+        out.add(
+            Candidate(
+                "first six bytes of the MD5 of the text as UTF-16",
+                digest("MD5", clean.toByteArray(Charsets.UTF_16LE)).copyOf(6)
+            )
+        )
+        out.add(Candidate("first six bytes of the SHA-1 of the text", digest("SHA-1", ascii).copyOf(6)))
+        out.add(Candidate("first six bytes of the SHA-256 of the text", digest("SHA-256", ascii).copyOf(6)))
+        val md5Text = md5.joinToString("") { "%02X".format(it) }
+        out.add(Candidate("the MD5 as text, first six characters", md5Text.substring(0, 6).toByteArray(Charsets.UTF_8)))
+
+        val number = clean.toLongOrNull()
+        if (number != null && number >= 0) {
+            out.add(Candidate("number as a 32-bit big-endian word", word32(number, littleEndian = false)))
+            out.add(Candidate("number as a 32-bit little-endian word", word32(number, littleEndian = true)))
+            out.add(Candidate("digits as a big-endian integer", bigEndian6(number)))
+            bcd(clean)?.let { out.add(Candidate("digits as BCD", it)) }
+        }
+        digitsAsHex(clean)?.let { out.add(Candidate("digits read as hex bytes, padded with 00", it)) }
+        if (clean.replace(":", "").replace(" ", "").length == 12) {
+            MifareClassicReader.parseKey(clean)?.let {
+                out.add(Candidate("twelve hex digits read as the key", it))
+            }
+        }
+
+        out.add(Candidate("characters, padded with spaces", padTo6(ascii, 0x20)))
+        val rightAligned = ByteArray(6)
+        val tail = if (ascii.size > 6) ascii.copyOfRange(ascii.size - 6, ascii.size) else ascii
+        tail.copyInto(rightAligned, 6 - tail.size)
+        out.add(Candidate("characters right-aligned, padded with 00", rightAligned))
+        out.add(Candidate("characters reversed", padTo6(ascii.reversedArray(), 0x00)))
+        out.add(Candidate("characters as UTF-16 big-endian", padTo6(clean.toByteArray(Charsets.UTF_16BE), 0x00)))
+        out.add(Candidate("characters as UTF-16 little-endian", padTo6(clean.toByteArray(Charsets.UTF_16LE), 0x00)))
+        out.add(
+            Candidate(
+                "characters complemented",
+                padTo6(ByteArray(ascii.size) { (ascii[it].toInt().inv() and 0xFF).toByte() }, 0x00)
+            )
+        )
+        out.add(Candidate("characters, padded with 0D", padTo6(ascii, 0x0D)))
+        out.add(Candidate("characters, padded with AA", padTo6(ascii, 0xAA.toByte())))
+        return out
+    }
+
     private fun padTo6(bytes: ByteArray, pad: Byte): ByteArray =
         if (bytes.size >= 6) bytes.copyOf(6) else bytes + ByteArray(6 - bytes.size) { pad }
 
@@ -59,9 +125,16 @@ object MifareKeyProbe {
             ((v shr 24) and 0xFF).toByte(), ((v shr 16) and 0xFF).toByte(),
             ((v shr 8) and 0xFF).toByte(), (v and 0xFF).toByte()
         )
-        if (littleEndian) out[0] = bytes[3]; if (littleEndian) out[1] = bytes[2]
-        if (littleEndian) out[2] = bytes[1]; if (littleEndian) out[3] = bytes[0]
-        if (!littleEndian) { out[2] = bytes[0]; out[3] = bytes[1]; out[4] = bytes[2]; out[5] = bytes[3] }
+        if (littleEndian) out[0] = bytes[3]
+        if (littleEndian) out[1] = bytes[2]
+        if (littleEndian) out[2] = bytes[1]
+        if (littleEndian) out[3] = bytes[0]
+        if (!littleEndian) {
+            out[2] = bytes[0]
+            out[3] = bytes[1]
+            out[4] = bytes[2]
+            out[5] = bytes[3]
+        }
         return out
     }
 
@@ -74,42 +147,9 @@ object MifareKeyProbe {
         return padTo6(out, 0x00)
     }
 
-    /**
-     * The readings of a typed password that a card could hold, in the order they are tried.
-     *
-     * A password field is a text box and the card stores bytes, so every plausible transform is
-     * here: the text itself in several paddings, the number it spells as a word or as a value, its
-     * BCD form, the hex digits read as bytes, and a hash of the text. Whichever one authenticates
-     * is reported in hex, so the transform is learned rather than assumed.
-     */
-    fun candidates(input: String): List<Candidate> {
-        val clean = input.trim()
-        if (clean.isEmpty()) return emptyList()
-        val ascii = clean.toByteArray(Charsets.UTF_8)
-        val out = ArrayList<Candidate>()
-        out.add(Candidate("characters, padded with 00", padTo6(ascii, 0x00)))
-        out.add(Candidate("characters, padded with FF", padTo6(ascii, 0xFF.toByte())))
-        out.add(Candidate("characters repeated to six bytes", ByteArray(6) { ascii[it % ascii.size] }))
-        val number = clean.toLongOrNull()
-        if (number != null && number >= 0) {
-            out.add(Candidate("number as a 32-bit big-endian word", word32(number, littleEndian = false)))
-            out.add(Candidate("number as a 32-bit little-endian word", word32(number, littleEndian = true)))
-            out.add(Candidate("digits as a big-endian integer", bigEndian6(number)))
-            bcd(clean)?.let { out.add(Candidate("digits as BCD", it)) }
-        }
-        digitsAsHex(clean)?.let { out.add(Candidate("digits read as hex bytes, padded with 00", it)) }
-        if (clean.replace(":", "").replace(" ", "").length == 12) {
-            MifareClassicReader.parseKey(clean)?.let {
-                out.add(Candidate("twelve hex digits read as the key", it))
-            }
-        }
-        out.add(Candidate("first six bytes of the MD5 of the text", md5(ascii)))
-        out.add(Candidate("characters, padded with spaces", padTo6(ascii, 0x20)))
-        return out
-    }
+    private fun digest(algorithm: String, bytes: ByteArray): ByteArray =
+        java.security.MessageDigest.getInstance(algorithm).digest(bytes)
 
-    private fun md5(bytes: ByteArray): ByteArray =
-        java.security.MessageDigest.getInstance("MD5").digest(bytes).copyOf(6)
 
     data class Attempt(val keyType: String, val label: String, val keyHex: String)
 

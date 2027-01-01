@@ -118,4 +118,49 @@ class MifareKeyProbeTest {
         val result = MifareKeyProbe.Result(5, null, 0, "Type the password first.")
         assertTrue(MifareKeyProbe.reportSection(result).isEmpty())
     }
+
+    @Test
+    fun `six characters are the six key bytes exactly`() {
+        assertArrayEquals(
+            byteArrayOf(0x41, 0x42, 0x43, 0x44, 0x45, 0x46),
+            key("padded with 00", "ABCDEF")
+        )
+    }
+
+    @Test
+    fun `the MD5 of the text is tried whole and as its first four bytes`() {
+        val md5 = java.security.MessageDigest.getInstance("MD5").digest("1234".toByteArray())
+        val candidates = MifareKeyProbe.candidates("1234")
+        assertArrayEquals(
+            md5.copyOf(6),
+            candidates.first { it.label == "first six bytes of the MD5 of the text" }.key
+        )
+        assertArrayEquals(
+            md5.copyOf(4) + byteArrayOf(0, 0),
+            candidates.first { it.label.contains("first four bytes of the MD5, padded with 00") }.key
+        )
+        assertArrayEquals(
+            md5.copyOfRange(10, 16),
+            candidates.first { it.label.contains("last six bytes of the MD5") }.key
+        )
+    }
+
+    @Test
+    fun `the text is also tried right aligned, reversed, as UTF-16 and complemented`() {
+        assertArrayEquals(byteArrayOf(0, 0, 0x31, 0x32, 0x33, 0x34), key("right-aligned"))
+        assertArrayEquals(byteArrayOf(0x34, 0x33, 0x32, 0x31, 0, 0), key("reversed"))
+        assertArrayEquals(byteArrayOf(0, 0x31, 0, 0x32, 0, 0x33), key("UTF-16 big-endian"))
+        assertArrayEquals(byteArrayOf(0x31, 0, 0x32, 0, 0x33, 0), key("UTF-16 little-endian"))
+        assertArrayEquals(
+            byteArrayOf(0xCE.toByte(), 0xCD.toByte(), 0xCC.toByte(), 0xCB.toByte(), 0, 0),
+            key("complemented")
+        )
+    }
+
+    @Test
+    fun `every candidate fits inside the attempt cap and is named once`() {
+        val candidates = MifareKeyProbe.candidates("1234")
+        assertTrue("${candidates.size} candidates", candidates.size * 2 <= MifareKeyProbe.MAX_ATTEMPTS)
+        assertEquals(candidates.size, candidates.map { it.label }.distinct().size)
+    }
 }
