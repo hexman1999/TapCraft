@@ -42,6 +42,7 @@ import com.hexman1999.tapcraft.nfc.MifareClassicReader
 import com.hexman1999.tapcraft.nfc.MifareClassicFormat
 import com.hexman1999.tapcraft.nfc.MifareKeyProbe
 import com.hexman1999.tapcraft.nfc.MifareRepair
+import com.hexman1999.tapcraft.nfc.MifareReport
 import com.hexman1999.tapcraft.nfc.NtagPassword
 import com.hexman1999.tapcraft.nfc.Type2MemoryReader
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -149,6 +150,8 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     val mifareCard: StateFlow<MifareCard?> = _mifareCard.asStateFlow()
 
     private val _mifareUnavailable = MutableStateFlow<String?>(null)
+    private var mifareReportHeader: MifareReport.Header? = null
+
     private val _mifareRepair = MutableStateFlow<MifareRepair.Report?>(null)
     val mifareRepair: StateFlow<MifareRepair.Report?> = _mifareRepair.asStateFlow()
 
@@ -530,6 +533,18 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
                         try {
                             classic.connect()
                             if (sector == null) {
+                                val (info, _) = NfcHardwareEngine.inspectTag(tag)
+                                mifareReportHeader = MifareReport.Header(
+                                    uid = info.uidHex,
+                                    atqa = info.atqaHex,
+                                    sak = info.sakHex,
+                                    techs = info.technologies,
+                                    capacityBytes = info.memoryMaxBytes,
+                                    ndefState = if (info.isFormatted) {
+                                        "readable, ${info.memoryUsedBytes} of ${info.memoryMaxBytes} B" +
+                                            if (info.isWritable) ", writable" else ", read-only"
+                                    } else "not NDEF"
+                                )
                                 val report = MifareRepair.diagnose(classic)
                                 _mifareRepair.value = report
                                 _overlayState.value = current.copy(
@@ -761,6 +776,13 @@ class TapCraftViewModel(application: Application) : AndroidViewModel(application
     fun repairMifareSector(sector: Int) {
         pendingRepairSector = sector
         startSession(NfcSessionMode.MIFARE_REPAIR)
+    }
+
+    /** The whole card check as text, so a result can be pasted instead of photographed. */
+    fun mifareReportText(): String? {
+        val report = _mifareRepair.value ?: return null
+        val header = mifareReportHeader ?: return null
+        return MifareReport.build(header, report.sectors)
     }
 
     fun clearMifareRepair() {

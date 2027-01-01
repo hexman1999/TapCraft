@@ -84,6 +84,9 @@ object MifareKeyProbe {
                     )
                 }
                 attempts++
+                // A refused authentication halts the card, so each try starts from a fresh
+                // selection; otherwise the first wrong shape would poison every try after it.
+                MifareClassicReader.reselect(card)
                 val ok = runCatching { auth(candidate.key) }.getOrDefault(false)
                 if (ok) {
                     val note = if (type == "Key A") {

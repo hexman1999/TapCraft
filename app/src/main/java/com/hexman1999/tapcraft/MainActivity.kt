@@ -548,6 +548,14 @@ private fun TapCraftAppRoot(
                                 onStartMifareDiagnostic = { viewModel.startMifareDiagnostic() },
                                 onRepairMifareSector = { viewModel.repairMifareSector(it) },
                                 onProbeMifareKey = { sector, password -> viewModel.probeMifareSectorKey(sector, password) },
+                                onCopyMifareReport = {
+                                    viewModel.mifareReportText()?.let { report ->
+                                        copyToClipboard(context, "TapCraft card report", report)
+                                    }
+                                },
+                                onShareMifareReport = {
+                                    viewModel.mifareReportText()?.let { report -> shareText(context, report) }
+                                },
                                 onClearMifareRepair = { viewModel.clearMifareRepair() },
                                 onExportProfiles = { exportProfilesLauncher.launch("tapcraft-profiles.json") },
                                 onImportProfiles = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
@@ -679,6 +687,11 @@ private fun openSafeUri(context: Context, rawUri: String) {
         }
         context.startActivity(intent)
     }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
 }
 
 private fun shareText(context: Context, text: String) {

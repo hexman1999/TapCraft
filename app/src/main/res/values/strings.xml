@@ -204,4 +204,7 @@
     <string name="try_the_key">Try it</string>
     <string name="key_b_readable">Key B reads back as %1$s, so it can be checked but not used to authenticate while it stays readable.</string>
     <string name="key_b_hidden">Key B is hidden by this access configuration, so it reads as zeros. That does not mean the key is zero.</string>
+    <string name="sector_keys">Key A: %1$s · Key B: %2$s</string>
+    <string name="copy_report">Copy report</string>
+    <string name="share_report">Share report</string>
 </resources>

@@ -21,6 +21,10 @@ object MifareRepair {
 
     data class SectorState(
         val sector: Int,
+        /** Every Key A in the list that authenticates. Key A is what a phone reads with. */
+        val keysA: List<String>,
+        /** Every Key B that authenticates. A card can answer both, and the row must say so. */
+        val keysB: List<String>,
         val openedWith: String?,
         val readable: Boolean,
         val writable: Boolean,
@@ -43,25 +47,37 @@ object MifareRepair {
 
     /** Which default key opens the sector, if any, and what its trailer looks like. */
     fun inspectSector(card: MifareClassic, sector: Int): SectorState {
-        var opened: String? = null
         var readable = false
         var trailer: String? = null
         var decoded: MifareTrailer.Decoded? = null
         var trailerBytes: ByteArray? = null
+        val keysA = ArrayList<String>()
+        val keysB = ArrayList<String>()
+        // Both key types are reported, not just the first that answers. A card usually answers Key B
+        // as well as Key A, and reporting only the first made a readable card look like one that
+        // refused its public read key.
+        //
+        // A failed authentication leaves a MIFARE Classic halted, so the card is re-selected before
+        // every attempt: without that, one wrong key poisons the next test and the row can name the
+        // wrong key entirely.
         for (hex in MifareClassicReader.DEFAULT_KEYS + MifareClassicReader.LEFTOVER_KEYS) {
             val key = MifareClassicReader.parseKey(hex) ?: continue
-            val okA = runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
-            if (okA) {
-                opened = "Key A $hex"
+            if (keysA.isEmpty() && !MifareClassicReader.reselect(card)) continue
+            if (keysA.isEmpty() && runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)) {
+                keysA.add(hex)
                 readable = true
-            } else {
-                val okB = runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)
-                if (okB) {
-                    opened = "Key B $hex"
-                    readable = true
-                }
             }
-            if (opened != null) break
+            if (keysB.isEmpty() && !MifareClassicReader.reselect(card)) continue
+            if (keysB.isEmpty() && runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)) {
+                keysB.add(hex)
+                readable = true
+            }
+            if (keysA.isNotEmpty() && keysB.isNotEmpty()) break
+        }
+        val opened = when {
+            keysA.isNotEmpty() -> "Key A ${keysA.first()}"
+            keysB.isNotEmpty() -> "Key B ${keysB.first()}"
+            else -> null
         }
         if (readable) {
             runCatching {
@@ -80,6 +96,8 @@ object MifareRepair {
         }
         return SectorState(
             sector = sector,
+            keysA = keysA,
+            keysB = keysB,
             openedWith = opened,
             readable = readable,
             writable = opened != null,

@@ -35,6 +35,19 @@ object MifareClassicReader {
         return ByteArray(6) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
     }
 
+    /**
+     * Selects the card again after a failed authentication.
+     *
+     * A MIFARE Classic that refuses an authentication stops answering until it is selected again,
+     * so every attempt has to start from a fresh selection or the next test fails for the wrong
+     * reason and the screen names the wrong key.
+     */
+    fun reselect(card: MifareClassic): Boolean = runCatching {
+        card.close()
+        card.connect()
+        card.isConnected
+    }.getOrDefault(false)
+
     fun formatBlock(bytes: ByteArray): String = bytes.joinToString(" ") { "%02X".format(it) }
 
     fun asciiOf(bytes: ByteArray): String = bytes.map { b ->

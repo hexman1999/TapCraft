@@ -123,6 +123,8 @@ fun ToolsScreen(
     onStartMifareDiagnostic: () -> Unit,
     onRepairMifareSector: (Int) -> Unit,
     onProbeMifareKey: (Int, String) -> Unit,
+    onCopyMifareReport: () -> Unit,
+    onShareMifareReport: () -> Unit,
     onClearMifareRepair: () -> Unit,
     onImportProfiles: () -> Unit,
     onClearRawLogs: () -> Unit,
@@ -464,6 +466,18 @@ fun ToolsScreen(
                     TextButton(onClick = onClearMifareRepair) { Text(stringResource(R.string.clear)) }
                 }
             }
+            if (mifareRepair != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = onCopyMifareReport,
+                        modifier = Modifier.testTag("copy_card_report_button")
+                    ) { Text(stringResource(R.string.copy_report)) }
+                    TextButton(
+                        onClick = onShareMifareReport,
+                        modifier = Modifier.testTag("share_card_report_button")
+                    ) { Text(stringResource(R.string.share_report)) }
+                }
+            }
         }
         if (mifareRepair != null) {
             item {
@@ -490,6 +504,15 @@ fun ToolsScreen(
                             Text(
                                 stringResource(R.string.sector_number, sector.sector),
                                 style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.sector_keys,
+                                    if (sector.keysA.isEmpty()) "—" else sector.keysA.joinToString(", "),
+                                    if (sector.keysB.isEmpty()) "—" else sector.keysB.joinToString(", ")
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                             )
                             Text(sector.verdict, style = MaterialTheme.typography.bodySmall)
                             sector.trailer?.let {
