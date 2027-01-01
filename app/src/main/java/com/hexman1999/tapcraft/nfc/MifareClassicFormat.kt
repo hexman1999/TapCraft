@@ -42,6 +42,16 @@ object MifareClassicFormat {
         return keyA + access + byteArrayOf(gpb) + keyB
     }
 
+    /**
+     * The block a sector's trailer sits in, for the layout this card uses.
+     *
+     * A 4K card is not a uniform grid: sectors 0-31 hold four blocks each and sectors 32-39 hold
+     * sixteen, so this path cannot work the block out from the sector number alone. The decision
+     * lives in MifareClassicReader so every path and its test resolve the same block.
+     */
+    fun trailerBlockFor(sector: Int, is4k: Boolean): Int =
+        MifareClassicReader.trailerBlockOf(sector, is4k)
+
     data class Step(val sector: Int, val ok: Boolean, val message: String)
 
     data class Result(val ok: Boolean, val steps: List<Step>, val message: String)
@@ -62,8 +72,7 @@ object MifareClassicFormat {
         }
         val is4k = card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
         for (sector in 0 until sectors) {
-            val blocks = MifareClassicReader.blocksInSector(sector, is4k)
-            val trailerBlock = sector * blocks + blocks - 1
+            val trailerBlock = trailerBlockFor(sector, is4k)
             val opened = MifareClassicReader.DEFAULT_KEYS.firstOrNull { hex ->
                 val key = MifareClassicReader.parseKey(hex) ?: return@firstOrNull false
                 runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false) ||

@@ -121,6 +121,16 @@ object MifareWriteProtect {
         else -> null
     }
 
+    /**
+     * The block a sector's trailer sits in, for the layout this card uses.
+     *
+     * A 4K card is not a uniform grid: sectors 0-31 hold four blocks each and sectors 32-39 hold
+     * sixteen, so this path cannot work the block out from the sector number alone. The decision
+     * lives in MifareClassicReader so every path and its test resolve the same block.
+     */
+    fun trailerBlockFor(sector: Int, is4k: Boolean): Int =
+        MifareClassicReader.trailerBlockOf(sector, is4k)
+
     data class Step(val sector: Int, val ok: Boolean, val message: String)
 
     data class Result(val ok: Boolean, val steps: List<Step>, val message: String)
@@ -179,8 +189,8 @@ object MifareWriteProtect {
         }
         val steps = ArrayList<Step>()
         for (sector in sectors) {
-            val blocks = MifareClassicReader.blocksInSector(sector, card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096)
-            val trailerBlock = sector * blocks + blocks - 1
+            val is4k = card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+            val trailerBlock = trailerBlockFor(sector, is4k)
             if (!keyOpens(card, sector, keyA)) {
                 steps.add(Step(sector, false, "Sector $sector: the public key does not open it, so it was left alone."))
                 return Result(false, steps, "Sector $sector cannot be opened with the public key. Stopped there; earlier sectors keep their new key.")
@@ -206,7 +216,7 @@ object MifareWriteProtect {
                 // variant, and it is checked on a data block, which Key A can always read.
                 MifareClassicReader.reselect(card)
                 val stillReads = card.authenticateSectorWithKeyA(sector, keyA) &&
-                    runCatching { card.readBlock(sector * blocks) }.isSuccess
+                    runCatching { card.readBlock(MifareClassicReader.firstBlockOf(sector, is4k)) }.isSuccess
                 proved && stillReads
             }.getOrDefault(false)
             if (!ok) {
@@ -252,8 +262,8 @@ object MifareWriteProtect {
         }
         val steps = ArrayList<Step>()
         for (sector in sectors) {
-            val blocks = MifareClassicReader.blocksInSector(sector, card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096)
-            val trailerBlock = sector * blocks + blocks - 1
+            val is4k = card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+            val trailerBlock = trailerBlockFor(sector, is4k)
             if (!runCatching { card.authenticateSectorWithKeyB(sector, key) }.getOrDefault(false)) {
                 steps.add(Step(sector, false, "Sector $sector: the key was refused, so it was left alone."))
                 return Result(false, steps, "That key does not open sector $sector. Nothing on it was changed.")

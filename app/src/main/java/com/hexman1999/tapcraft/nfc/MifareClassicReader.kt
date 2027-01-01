@@ -73,6 +73,10 @@ object MifareClassicReader {
     fun trailerBlockOf(sector: Int, is4k: Boolean): Int =
         if (is4k && sector >= 32) 128 + (sector - 32) * 16 + 15 else sector * 4 + 3
 
+    /** The first block of a sector, for the same non-uniform 4K grid. */
+    fun firstBlockOf(sector: Int, is4k: Boolean): Int =
+        if (is4k && sector >= 32) 128 + (sector - 32) * 16 else sector * 4
+
     fun readCard(tag: Tag, keys: List<String> = DEFAULT_KEYS): MifareCard? {
         val uid = NdefCodec.bytesToHex(tag.id ?: ByteArray(0), ":")
         val classic = MifareClassic.get(tag) ?: return null

@@ -19,6 +19,16 @@ object MifareRepair {
             keyA!! + byteArrayOf(0xFF.toByte(), 0x07, 0x80.toByte(), 0x69) + keyA
         }
 
+    /**
+     * The block a sector's trailer sits in, for the layout this card uses.
+     *
+     * A 4K card is not a uniform grid: sectors 0-31 hold four blocks each and sectors 32-39 hold
+     * sixteen, so this path cannot work the block out from the sector number alone. The decision
+     * lives in MifareClassicReader so every path and its test resolve the same block.
+     */
+    fun trailerBlockFor(sector: Int, is4k: Boolean): Int =
+        MifareClassicReader.trailerBlockOf(sector, is4k)
+
     data class SectorState(
         val sector: Int,
         /** Every Key A in the list that authenticates. Key A is what a phone reads with. */
@@ -87,11 +97,8 @@ object MifareRepair {
             // The last thing the loop did was a refused authentication, which halts a MIFARE
             // Classic: reading now would fail for that reason alone. Select again and authenticate
             // with a key that is known to work before reading anything.
-            val blocks = MifareClassicReader.blocksInSector(
-                sector,
-                card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
-            )
-            val trailerBlock = sector * blocks + blocks - 1
+            val is4k = card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+            val trailerBlock = trailerBlockFor(sector, is4k)
             val readWith: () -> ByteArray? = {
                 MifareClassicReader.reselect(card)
                 val openedA = keysA.firstOrNull()?.let { hex ->
@@ -181,11 +188,8 @@ object MifareRepair {
                 "Sector $sector: " + (state.restoreBlockedReason ?: "the trailer cannot be rewritten with a key this app holds.")
             )
         }
-        val blocks = MifareClassicReader.blocksInSector(
-            sector,
-            card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
-        )
-        val trailerBlock = sector * blocks + blocks - 1
+        val is4k = card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096
+        val trailerBlock = trailerBlockFor(sector, is4k)
         val factoryKey = MifareClassicReader.parseKey("FFFFFFFFFFFF")!!
         // An all-zero key is not a default, but it is a real state: some tools leave it behind, and
         // a sector it opens can still be restored.
