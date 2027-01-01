@@ -492,6 +492,45 @@ fun ToolsScreen(
                             sector.trailer?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                             }
+                            sector.decoded?.let { decoded ->
+                                Text(
+                                    stringResource(
+                                        R.string.trailer_keys,
+                                        decoded.keyAHex,
+                                        decoded.keyBHex,
+                                        decoded.gpb
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                )
+                                decoded.dataBlocks.forEach { b ->
+                                    Text(
+                                        stringResource(R.string.trailer_block_perm, b.block, b.c1, b.c2, b.c3, b.read, b.write),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    stringResource(
+                                        R.string.trailer_block_perm,
+                                        decoded.trailer.block,
+                                        decoded.trailer.c1,
+                                        decoded.trailer.c2,
+                                        decoded.trailer.c3,
+                                        decoded.trailer.read,
+                                        decoded.trailer.write
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (!decoded.consistent) {
+                                    Text(
+                                        stringResource(R.string.trailer_inconsistent),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
                         }
                         if (sector.writable) {
                             TextButton(

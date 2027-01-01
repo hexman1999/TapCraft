@@ -25,6 +25,8 @@ object MifareRepair {
         val readable: Boolean,
         val writable: Boolean,
         val trailer: String?,
+        /** The decoded access bits of the trailer, so the row says what the sector allows. */
+        val decoded: MifareTrailer.Decoded?,
         val verdict: String
     )
 
@@ -44,6 +46,8 @@ object MifareRepair {
         var opened: String? = null
         var readable = false
         var trailer: String? = null
+        var decoded: MifareTrailer.Decoded? = null
+        var trailerBytes: ByteArray? = null
         for (hex in MifareClassicReader.DEFAULT_KEYS) {
             val key = MifareClassicReader.parseKey(hex) ?: continue
             val okA = runCatching { card.authenticateSectorWithKeyA(sector, key) }.getOrDefault(false)
@@ -60,10 +64,13 @@ object MifareRepair {
             if (opened != null) break
         }
         if (readable) {
-            trailer = runCatching {
+            runCatching {
                 val blocks = MifareClassicReader.blocksInSector(sector, card.type == MifareClassic.TYPE_CLASSIC && card.size == 4096)
-                MifareClassicReader.formatBlock(card.readBlock(sector * blocks + blocks - 1))
-            }.getOrNull()
+                val raw = card.readBlock(sector * blocks + blocks - 1)
+                trailerBytes = raw
+                trailer = MifareClassicReader.formatBlock(raw)
+                decoded = MifareTrailer.decode(raw)
+            }
         }
         val verdict = when {
             opened == null -> "Unrecoverable: no default key opens this sector."
@@ -77,6 +84,7 @@ object MifareRepair {
             readable = readable,
             writable = opened != null,
             trailer = trailer,
+            decoded = decoded,
             verdict = verdict
         )
     }

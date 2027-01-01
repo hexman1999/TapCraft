@@ -195,4 +195,7 @@
     <string name="linked_tag_message">This tag is linked to "%1$s" (%2$s). Load it?</string>
     <string name="load_profile">Load profile</string>
     <string name="not_now">Not now</string>
+    <string name="trailer_keys">Key A %1$s · Key B %2$s · GPB %3$02X</string>
+    <string name="trailer_block_perm">Block %1$d: C1%2$d C2%3$d C3%4$d · %5$s, %6$s</string>
+    <string name="trailer_inconsistent">These access bits contradict their complements: the card treats this trailer as invalid.</string>
 </resources>
