@@ -88,7 +88,7 @@ class TaskExecutor(private val context: Context) {
                 }
             }
             TaskType.OPEN_URL -> {
-                val url = if (p1.contains("://")) p1 else "https://$p1"
+                val url = if (SCHEME_PREFIX.containsMatchIn(p1.trim())) p1.trim() else "https://${p1.trim()}"
                 if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
                     "✗ Only http and https links can be opened"
                 } else {
@@ -285,6 +285,7 @@ class TaskExecutor(private val context: Context) {
     }
 
     private companion object {
+        val SCHEME_PREFIX = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*:")
         const val ALERT_CHANNEL_ID = "task_alerts"
         const val ALERT_NOTIFICATION_ID = 1001
     }
