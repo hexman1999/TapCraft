@@ -15,6 +15,8 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -154,7 +156,7 @@ class TaskExecutor(private val context: Context) {
      * needs the POST_NOTIFICATIONS grant on Android 13+, so an in-app toast is the fallback
      * that always reaches the user.
      */
-    private suspend fun showAlert(message: String): String {
+    private fun showAlert(message: String): String {
         val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -176,7 +178,7 @@ class TaskExecutor(private val context: Context) {
             NotificationManagerCompat.from(context).notify(ALERT_NOTIFICATION_ID, notification)
             return "✓ Alert shown: $message"
         }
-        withContext(Dispatchers.Main) {
+        Handler(Looper.getMainLooper()).post {
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
         return "✓ Alert shown as a toast (notifications are off for TapCraft): $message"
