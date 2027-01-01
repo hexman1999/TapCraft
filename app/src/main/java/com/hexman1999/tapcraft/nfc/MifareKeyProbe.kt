@@ -130,6 +130,7 @@ object MifareKeyProbe {
             return Result(sector, null, 0, "Type the password first.")
         }
         var attempts = 0
+        var inconclusive = 0
         for (candidate in candidates) {
             for ((type, auth) in listOf(
                 "Key A" to { key: ByteArray -> card.authenticateSectorWithKeyA(sector, key) },
@@ -143,10 +144,16 @@ object MifareKeyProbe {
                         "Sector $sector: none of the first $attempts tries opened it. Nothing was written, and the card is unchanged."
                     )
                 }
-                attempts++
                 // A refused authentication halts the card, so each try starts from a fresh
                 // selection; otherwise the first wrong shape would poison every try after it.
-                MifareClassicReader.reselect(card)
+                // One retry covers a card that slipped out of the field for a moment. If it still
+                // does not come back, this try says nothing about the password: it is counted as
+                // inconclusive, and nothing is authenticated into a card that is not selected.
+                if (!MifareClassicReader.reselect(card) && !MifareClassicReader.reselect(card)) {
+                    inconclusive++
+                    continue
+                }
+                attempts++
                 val ok = runCatching { auth(candidate.key) }.getOrDefault(false)
                 if (ok) {
                     val note = if (type == "Key A") {
@@ -166,13 +173,25 @@ object MifareKeyProbe {
                 }
             }
         }
+        if (attempts == 0) {
+            return Result(
+                sector,
+                null,
+                0,
+                "Sector $sector: the card stopped answering before any reading could be tried. " +
+                    "This is not a verdict on the password. Tap the card again to run the check."
+            )
+        }
+        val missed = if (inconclusive == 0) "" else
+            " $inconclusive of the tries could not run because the card stopped answering, so this " +
+                "is not a complete answer: tap it again."
         return Result(
             sector,
             null,
             attempts,
             "Sector $sector: none of the $attempts readings opened it with Key A or Key B. Either the " +
                 "password on this card is not this text in any of the shapes this app tries, or the key is " +
-                "Key B and this configuration hides it from being used. Nothing was changed."
+                "Key B and this configuration hides it from being used. Nothing was changed.$missed"
         )
     }
 }
